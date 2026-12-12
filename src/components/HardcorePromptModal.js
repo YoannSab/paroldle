@@ -42,7 +42,6 @@ const ModalButtons = memo(({ onConfirm, onDecline, t }) => (
 // Composant principal optimisé
 const HardcorePromptModal = memo(({ isOpen, onConfirm, onDecline }) => {
   const { t } = useTranslation();
-  console.log('HardcorePromptModal Rerendered');
 
   return (
     <Modal 
@@ -58,7 +57,7 @@ const HardcorePromptModal = memo(({ isOpen, onConfirm, onDecline }) => {
           fontSize={["lg", "xl"]}
           py={[3, 5]}
         >
-          🔥 {t("Hardcore mode ")} 🔥
+          🔥 {t("Hardcore mode")} 🔥
         </ModalHeader>
         <ModalBody>
           <Text 

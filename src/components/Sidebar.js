@@ -29,6 +29,7 @@ import { useTranslation } from 'react-i18next';
 import useColors from '../hooks/useColors';
 import OneVsOne from './OneVsOne';
 import QuizTab from './QuizTab';
+import { getSongsCatalog } from '../lyrics';
 
 // ---------- Composant principal Sidebar ----------
 const Sidebar = ({
@@ -81,16 +82,16 @@ const Sidebar = ({
   // Pour gérer l’expansion par style
   const [expandedStyles, setExpandedStyles] = useState({});
   const [activeTab, setActiveTab] = useState(gameMode ? (gameMode === 'daily' ? 0 : gameMode === 'classic' ? 1 : gameMode === 'NOPLP' ? 2 : 3) : 0);
-  console.log('Sidebar Rerendered');
 
   // Chargement initial de la songList (imaginée comme statique)
   useEffect(() => {
-    fetch('/songs_lyrics.json')
-      .then((response) => response.json())
+    let cancelled = false;
+    getSongsCatalog()
       .then((data) => {
-        setAllSongs(data);
+        if (!cancelled) setAllSongs(data);
       })
       .catch((err) => console.error("Erreur lors du chargement des chansons:", err));
+    return () => { cancelled = true; };
   }, []);
 
 
@@ -335,6 +336,7 @@ const Sidebar = ({
             >
               <Flex width={ "auto" }>
                 <Tab
+                  aria-label={t("Daily")}
                   _selected={{ bg: colors.tabsColors[0] }}
                   _hover={{ bg: colors.tabsColors[0] }}
                   color="white"
@@ -347,13 +349,14 @@ const Sidebar = ({
                   minWidth="0"
                   borderWidth={2}
                 >
-                  <Icon as={MdToday} mr={2} />
+                  <Icon as={MdToday} mr={2} aria-hidden />
                   <Box display={{ base: "none", sm: "block" }}>{t("Daily")}</Box>
                 </Tab>
               </Flex>
 
               <Flex width={"auto" }>
                 <Tab
+                  aria-label={t("Classic")}
                   _selected={{ bg: colors.tabsColors[1] }}
                   _hover={{ bg: colors.tabsColors[1] }}
                   color="white"
@@ -373,6 +376,7 @@ const Sidebar = ({
 
               <Flex width={"auto" }>
                 <Tab
+                  aria-label={t("NOPLP")}
                   _selected={{ bg: colors.tabsColors[2] }}
                   _hover={{ bg: colors.tabsColors[2] }}
                   color="white"
@@ -392,6 +396,7 @@ const Sidebar = ({
 
               <Flex width={"auto" }>
                 <Tab
+                  aria-label={t("Battle")}
                   _selected={{ bg: colors.tabsColors[3] }}
                   _hover={{ bg: colors.tabsColors[3] }}
                   color="white"

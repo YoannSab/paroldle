@@ -50,7 +50,6 @@ const MobileSidebar = memo(({
 }) => {
     const { isOpen, onOpen, onClose } = useDisclosure();
     const colors = useColors();
-    console.log('MobileSidebar Rerendered');
     
     // Mémoriser les props pour Sidebar afin d'éviter la recréation à chaque render
     const sidebarProps = useMemo(() => ({

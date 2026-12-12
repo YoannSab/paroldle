@@ -1,51 +1,86 @@
 import seedrandom from 'seedrandom';
 
-function getDeterministicRandom() {
+// Générateur déterministe créé à chaque génération (pas d'état global partagé) :
+// le quiz du jour ne dépend que de la date et de la chanson, pas de
+// l'historique de navigation dans la session.
+function getDeterministicRandom(seedSuffix = '') {
     const seed = new Date().toISOString().split('T')[0]; // "YYYY-MM-DD"
-    return seedrandom(seed);
+    return seedrandom(seedSuffix ? `${seed}:${seedSuffix}` : seed);
 }
 
-const rng = getDeterministicRandom();
+// Cache des catalogues : une seule requête par fichier, réutilisée ensuite.
+const catalogCache = {};
+
+async function fetchCatalog(url) {
+    if (!catalogCache[url]) {
+        catalogCache[url] = (async () => {
+            const response = await fetch(url);
+            if (!response.ok) {
+                throw new Error(`Impossible de charger ${url} (HTTP ${response.status})`);
+            }
+            return response.json();
+        })();
+        // Ne pas mettre en cache un échec : un nouvel essai doit pouvoir réussir.
+        catalogCache[url].catch(() => { delete catalogCache[url]; });
+    }
+    return catalogCache[url];
+}
 
 async function getArtists() {
-    const response = await fetch("/artists.json");
-    return await response.json();
+    return fetchCatalog("/artists.json");
 }
 
 async function getSongs() {
-    const response = await fetch("/songs_lyrics.json");
-    return await response.json();
+    return fetchCatalog("/songs_lyrics.json");
 }
 
-function shuffleArray(array) {
-    for (let i = array.length - 1; i > 0; i--) {
+function shuffleArray(array, rng = Math.random) {
+    const result = [...array];
+    for (let i = result.length - 1; i > 0; i--) {
         const j = Math.floor(rng() * (i + 1));
-        [array[i], array[j]] = [array[j], array[i]];
+        [result[i], result[j]] = [result[j], result[i]];
     }
-    return array;
+    return result;
 }
 
-function getRandomYears(correctYear, count) {
-    const years = new Set();
-    years.add(parseInt(correctYear));
+function getRandomYears(correctYear, count, rng = Math.random) {
+    const year = parseInt(correctYear, 10);
+    if (!Number.isFinite(year)) {
+        return [];
+    }
+    const years = new Set([year]);
     const currentYear = new Date().getFullYear();
     const oldestYear = 1800; // Année de référence minimale
 
-    function getDynamicOffset(year) {
+    function getDynamicOffset(y) {
         const maxOffset = 30;
         const minOffset = 2;
-        const rangeFactor = (currentYear - year) / Math.pow((currentYear - oldestYear), 0.80);
+        const rangeFactor = (currentYear - y) / Math.pow((currentYear - oldestYear), 0.80);
         return Math.max(minOffset, Math.ceil(maxOffset * rangeFactor));
     }
 
-    while (years.size < count) {
-        const offset = getDynamicOffset(correctYear);
+    // Tentatives bornées et intervalle élargi progressivement : pour une
+    // chanson de l'année courante, le plafonnement à currentYear ne laisse
+    // que quelques années distinctes, la boucle d'origine ne terminait jamais.
+    let offset = getDynamicOffset(year);
+    let attempts = 0;
+    while (years.size < count && attempts < 500) {
+        attempts++;
+        if (attempts % 50 === 0) {
+            offset *= 2;
+        }
         const randomOffset = Math.floor(rng() * (offset * 2 + 1)) - offset;
-        const randomYear = parseInt(correctYear) + randomOffset;
+        const randomYear = year + randomOffset;
         years.add(Math.min(randomYear, currentYear));
     }
+    // Complément déterministe si le tirage n'a pas suffi.
+    let fallback = year - 1;
+    while (years.size < count) {
+        years.add(fallback);
+        fallback--;
+    }
 
-    return shuffleArray(Array.from(years));
+    return shuffleArray(Array.from(years), rng);
 }
 
 async function generateQuiz(songId) {
@@ -53,7 +88,19 @@ async function generateQuiz(songId) {
     const dataSongs = await getSongs();
 
     const song = dataSongs[songId];
+    if (!song) {
+        throw new Error(`Chanson introuvable : ${songId}`);
+    }
     const artist = dataArtists[song.author];
+    if (!artist) {
+        throw new Error(`Artiste introuvable : ${song.author}`);
+    }
+    const topTracks = Array.isArray(artist.top_tracks) ? artist.top_tracks : [];
+    const albums = Array.isArray(artist.albums) ? artist.albums : [];
+
+    // Un générateur neuf, seedé par date + chanson : même quiz pour tout le
+    // monde le même jour, indépendamment des générations précédentes.
+    const rng = getDeterministicRandom(String(songId));
 
     const quiz = {
         song: song.title,
@@ -61,53 +108,53 @@ async function generateQuiz(songId) {
         questions: []
     };
 
-    // Question sur l'année de sortie
-    const releaseYearQuestion = {
-        type: "year",
-        question: "What is the release year of this song?",
-        correctAnswer: song.year,
-        options: getRandomYears(song.year, 5)
-    };
-    quiz.questions.push(releaseYearQuestion);
+    // Question sur l'année de sortie (normalisée en nombre, comme les options)
+    const releaseYear = parseInt(song.year, 10);
+    if (Number.isFinite(releaseYear)) {
+        quiz.questions.push({
+            type: "year",
+            question: "What is the release year of this song?",
+            correctAnswer: releaseYear,
+            options: getRandomYears(releaseYear, 5, rng)
+        });
+    }
 
     // Question sur la pochette d'album (avec nom)
-    const album = artist.albums.find(a => a.title === song.album);
-    if (!album || !album.image) {
-        console.log(`No album found for song ${song.title} from ${song.album}`);
-    }
-    else {
-        const otherAlbums = artist.albums.filter(a => a.title !== song.album && a.image);
-        const albumOptions = shuffleArray([album, ...otherAlbums.slice(0, 4)]).map(a => ({
+    const album = albums.find(a => a.title === song.album);
+    if (album && album.image) {
+        const otherAlbums = albums.filter(a => a.title !== song.album && a.image);
+        const albumOptions = shuffleArray([album, ...otherAlbums.slice(0, 4)], rng).map(a => ({
             image: a?.image,
             title: a?.title
         }));
 
-        const albumQuestion = {
+        quiz.questions.push({
             type: "image",
             question: "What is the album of this song?",
             correctAnswer: { image: album.image, title: album.title },
             options: albumOptions
-        };
-        quiz.questions.push(albumQuestion);
+        });
     }
 
     // Question sur l'année de naissance
-    const birthQuestion = {
-        type: "year",
-        question: artist.type === "Person" ? "What is the birth year of the artist?" : "What is the formation year of the band?",
-        correctAnswer: parseInt(artist.birth_date),
-        options: getRandomYears(artist.birth_date, 5)
-    };
-    quiz.questions.push(birthQuestion);
+    const birthYear = parseInt(artist.birth_date, 10);
+    if (Number.isFinite(birthYear)) {
+        quiz.questions.push({
+            type: "year",
+            question: artist.type === "Person" ? "What is the birth year of the artist?" : "What is the formation year of the band?",
+            correctAnswer: birthYear,
+            options: getRandomYears(birthYear, 5, rng)
+        });
+    }
 
-    if (artist.death_date) {
-        const deathQuestion = {
+    const deathYear = parseInt(artist.death_date, 10);
+    if (artist.death_date && Number.isFinite(deathYear)) {
+        quiz.questions.push({
             type: "year",
             question: artist.type === "Person" ? "What is the death year of the artist?" : "What is the disbandment year of the band?",
-            correctAnswer: parseInt(artist.death_date),
-            options: getRandomYears(artist.death_date, 5)
-        };
-        quiz.questions.push(deathQuestion);
+            correctAnswer: deathYear,
+            options: getRandomYears(deathYear, 5, rng)
+        });
     }
 
     // Question sur le pays
@@ -124,73 +171,77 @@ async function generateQuiz(songId) {
     };
 
     if (artist.country) {
-        const countryOptions = shuffleArray([artist.country, ...(countries_possible_choices[artist.country] ?? ["BE", "CA", "CH", "US"])])
-        const countryQuestion = {
+        const countryOptions = shuffleArray([artist.country, ...(countries_possible_choices[artist.country] ?? ["BE", "CA", "CH", "US"])], rng)
+        quiz.questions.push({
             type: "country",
             question: "Which country is this artist from?",
             correctAnswer: artist.country,
             options: countryOptions
-        };
-        quiz.questions.push(countryQuestion);
+        });
     }
 
     // Question sur les 5 chansons les plus populaires (sans options)
-    const topSongsQuestion = {
-        type: "free-text",
-        question: "What are the most popular songs of this artist?",
-        correctAnswers: artist.top_tracks.slice(0, 5),
-    };
-    quiz.questions.push(topSongsQuestion);
+    if (topTracks.length > 0) {
+        quiz.questions.push({
+            type: "free-text",
+            question: "What are the most popular songs of this artist?",
+            correctAnswers: topTracks.slice(0, 5),
+        });
+    }
 
-    // Question sur l'intrus (version améliorée)
+    // Question sur l'intrus
+    const similarArtists = (Array.isArray(artist.similar_artists) ? artist.similar_artists : [])
+        .filter(name => dataArtists[name] && Array.isArray(dataArtists[name].top_tracks) && dataArtists[name].top_tracks.length >= 2)
+        .slice(0, 2);
 
-    const similarArtists = artist.similar_artists?.filter(name => dataArtists[name])?.slice(0, 2);
-
-    if (!similarArtists || similarArtists.length < 2) {
-        console.log(`Not enough similar artists found for ${artist.name}`);
-    } else {
+    if (similarArtists.length >= 2 && topTracks.length >= 3) {
         // Création des intrus avec leurs artistes
         const intruders = similarArtists.map(name => ({
             // random least popular song
             track: dataArtists[name].top_tracks.slice(-2)[0],
             artist: name
-        }));
+        })).filter(i => i.track);
 
-        // Sélection de 3 chansons légitimes
-        const originalTracks = artist.top_tracks
+        // Sélection de 3 chansons légitimes (copie avant reverse : ne pas
+        // muter les données mises en cache)
+        const originalTracks = [...topTracks]
             .filter(t => !intruders.some(i => i.track === t))
             .reverse()
             .slice(0, 3);
 
-        const intruderOptions = shuffleArray([...originalTracks, ...intruders.map(i => i.track)]);
+        if (intruders.length === 2 && originalTracks.length === 3) {
+            const intruderOptions = shuffleArray([...originalTracks, ...intruders.map(i => i.track)], rng);
 
-        const intruderQuestion = {
-            type: "intruder",
-            question: "Find the two intruder songs",
-            correctAnswers: intruders.map(i => ({ track: i.track, artist: i.artist })),
-            options: intruderOptions,
-            explanation: "Les intrus proviennent de : " + intruders.map(i => `${i.track} (${i.artist})`).join(" et ")
-        };
-        quiz.questions.push(intruderQuestion);
+            quiz.questions.push({
+                type: "intruder",
+                question: "Find the two intruder songs",
+                correctAnswers: intruders.map(i => ({ track: i.track, artist: i.artist })),
+                options: intruderOptions,
+                explanation: "Les intrus proviennent de : " + intruders.map(i => `${i.track} (${i.artist})`).join(" et ")
+            });
+        }
     }
 
     return { quiz, songId };
 }
 
 async function generateDateBasedIndex() {
-
     const songs = await getSongs();
     const artists = await getArtists();
 
-    // Sélectionner un index aléatoire
-    const filteredSongs = Object.keys(songs).filter(id => Object.hasOwn(artists, songs[id].author));
+    // Sélectionner un index aléatoire parmi les chansons dont l'artiste est connu
+    const filteredSongs = Object.keys(songs).filter(id => songs[id] && Object.hasOwn(artists, songs[id].author));
+    if (filteredSongs.length === 0) {
+        throw new Error("Aucune chanson éligible pour le quiz du jour");
+    }
 
-    // random choice of song
+    // Générateur neuf seedé par la date seule : même chanson pour tout le monde.
+    const rng = getDeterministicRandom();
     const songId = filteredSongs[Math.floor(rng() * filteredSongs.length)];
 
     return songId;
 }
 
-export { generateDateBasedIndex };
+export { generateDateBasedIndex, getRandomYears, shuffleArray };
 
 export default generateQuiz;

@@ -63,6 +63,7 @@ const PlayerButtons = memo(({ player, gameMode, index, otherPlayersInfo, handleO
   <HStack spacing={[1, 1.5, 2]}>
     <Tooltip label={t("Send guess list")} fontSize={["xs", "sm"]} hasArrow>
       <IconButton
+        aria-label={t("Send guess list")}
         icon={<FaUpload />}
         variant="ghost"
         colorScheme="blue"
@@ -83,6 +84,7 @@ const PlayerButtons = memo(({ player, gameMode, index, otherPlayersInfo, handleO
       hasArrow
     >
       <IconButton
+        aria-label={t("Go to mode:")}
         disabled={
           !otherPlayersInfo[player]?.song ||
           (gameMode === otherPlayersInfo[player]?.gameMode &&
@@ -158,13 +160,13 @@ const MultiplayerPanel = memo(({
     let victories = 0, defeats = 0, ties = 0;
 
     Object.keys(foundSongs).forEach((song) => {
-      if (foundSongs[song].winner === player) {
+      if (foundSongs[song]?.winner === player) {
         victories++;
       }
-      else if (foundSongs[song].players?.includes(player) && foundSongs[song].status !== "tie") {
+      else if (foundSongs[song]?.players?.includes(player) && foundSongs[song]?.status !== "tie") {
         defeats++;
       }
-      if (foundSongs[song].status === "tie" && foundSongs[song].players?.includes(player)) ties++;
+      if (foundSongs[song]?.status === "tie" && foundSongs[song]?.players?.includes(player)) ties++;
     });
 
     return { victories, defeats, ties };
@@ -180,7 +182,12 @@ const MultiplayerPanel = memo(({
 
   const playersData = useMemo(() => {
     return sortedPlayersList.map((player, idx) => {
-      const imageNumber = otherPlayersInfo[player]?.profilePicture ?? `pdp${(idx % 4) + 1}`;
+      const rawImage = otherPlayersInfo[player]?.profilePicture;
+      // Valeur distante non fiable : n'accepter que les avatars connus,
+      // sinon un chemin contenant ../ chargerait un autre fichier.
+      const imageNumber = /^pdp([1-9]|1\d|2[0-2])$/.test(rawImage || '')
+        ? rawImage
+        : `pdp${(idx % 4) + 1}`;
       const playerImage = player !== playerName ? `/characters/${imageNumber}.png` : `/characters/${selectedImage}.png`;
       const latestGuess = player !== playerName ? otherPlayersInfo[player]?.guess || "..." : guess || "...";
       const playerGameInfo = player !== playerName && otherPlayersInfo[player]?.song
@@ -210,7 +217,7 @@ const MultiplayerPanel = memo(({
   return (
     <Box p={[3, 4, 6]} borderRadius="2xl" boxShadow="lg" bg={colors.lyricsBg} m={[2, 3, 4]}>
       <Heading fontSize={["lg", "xl", "2xl"]} fontWeight="bold" mb={[2, 3, 4]} textAlign="center">
-        🎮 {t("Room")} <Text as={"span"} color="blue.300">{roomId.toUpperCase()}</Text>
+        🎮 {t("Room")} <Text as={"span"} color="blue.300">{(roomId || '').toUpperCase()}</Text>
       </Heading>
       <Divider borderWidth={[1, 1.5, 2]} borderColor={colors.text} width="80%" mx="auto" mb={[2, 3, 4]} />
 

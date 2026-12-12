@@ -17,7 +17,6 @@ const FestiveModal = memo(({ isOpen, onClose, state }) => {
     const fontSize = useBreakpointValue({ base: "lg", sm: "xl", md: "2xl" });
     const bodyFontSize = useBreakpointValue({ base: "md", sm: "xl" });
     const modalSize = useBreakpointValue({ base: "xs", sm: "sm" });
-    console.log('FestiveModal Rerendered');
     return (
         <>
             {isOpen && state.includes("victory") && <Confetti width={window.innerWidth} height={window.innerHeight} />}

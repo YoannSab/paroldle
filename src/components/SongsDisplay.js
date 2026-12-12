@@ -72,6 +72,11 @@ const SongTag = memo(({
   return (
     <Tooltip label={tooltipLabel} hasArrow>
       <Tag
+        as="button"
+        type="button"
+        disabled={!song.isAvailable}
+        aria-label={tooltipLabel}
+        aria-current={song.index === index ? 'true' : undefined}
         size={["sm", "md"]}
         variant="solid"
         cursor={song.isAvailable ? 'pointer' : 'not-allowed'}
@@ -98,6 +103,10 @@ const ExpandButton = memo(({ isExpanded, toggleGroup, style, colors }) => (
     cursor="pointer"
   >
     <Box
+      as="button"
+      type="button"
+      aria-label={style}
+      aria-expanded={isExpanded}
       bg={colors.buttonBg}
       borderRadius="full"
       boxShadow="md"

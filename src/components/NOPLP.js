@@ -13,6 +13,7 @@ const SearchBar = memo(({ query, onChange }) => {
   
   return (
     <Input
+      aria-label={t("Type to search...")}
       placeholder={t("Type to search...")}
       value={query}
       onChange={onChange}
@@ -28,6 +29,11 @@ const SearchBar = memo(({ query, onChange }) => {
  */
 const SongItem = memo(({ song, index, currentIndex, onClick, colors }) => (
   <ListItem
+    as="button"
+    type="button"
+    width="100%"
+    textAlign="left"
+    aria-current={currentIndex === song.index ? 'true' : undefined}
     p={[1, 2]}
     border="2px"
     borderColor="gray.200"

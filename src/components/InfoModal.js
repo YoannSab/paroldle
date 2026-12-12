@@ -8,6 +8,7 @@ import {
 import { FaMoon, FaSun, FaTrophy } from "react-icons/fa";
 import { useTranslation } from "react-i18next";
 import useColors from "../hooks/useColors";
+import { setLocalStorageItem } from "../hooks/useLocalStorage";
 
 // Sous-composants mémorisés pour éviter les re-renders inutiles
 const GameModeDescription = memo(({ title, icon, description, colors, padding, spacing, textSize }) => (
@@ -37,6 +38,7 @@ const SettingsControls = memo(({
     <HStack spacing={spacing}>
       <Text fontSize={textSize} fontWeight="medium">🎧 {t("Autoplay")}</Text>
       <Switch
+        aria-label={t("Autoplay")}
         id="autoplay"
         isChecked={autoplay}
         onChange={(e) => setAutoplay(e.target.checked)}
@@ -48,6 +50,7 @@ const SettingsControls = memo(({
     <HStack spacing={spacing}>
       <Text fontSize={textSize} fontWeight="medium">🎨 {t("Theme")}</Text>
       <IconButton
+        aria-label={t("Theme")}
         icon={<Icon as={colorMode === "light" ? FaMoon : FaSun} />}
         onClick={toggleColorMode}
         colorScheme={colorMode === "light" ? "purple" : "yellow"}
@@ -66,7 +69,6 @@ const SettingsControls = memo(({
 
 // Composant principal
 const ParoldleModal = memo(({ isOpen, onClose, autoplay, setAutoplay }) => {
-  console.log('ParoldleModal Rerendered');
   const { colorMode, toggleColorMode } = useColorMode();
   const colors = useColors();
   const { t, i18n } = useTranslation();
@@ -84,6 +86,7 @@ const ParoldleModal = memo(({ isOpen, onClose, autoplay, setAutoplay }) => {
   const handleSwitchLanguage = useCallback(() => {
     const newLanguage = i18n.language === "fr" ? "en" : "fr";
     i18n.changeLanguage(newLanguage);
+    setLocalStorageItem('paroldle_language', newLanguage);
   }, [i18n]);
 
   // Mémoriser les descriptions des modes de jeu avec composants spécialisés

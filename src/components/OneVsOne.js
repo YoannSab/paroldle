@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Box, Button, Text, Heading, VStack, HStack, Divider, Tooltip, Icon, Flex, useColorModeValue, Image } from '@chakra-ui/react';
 import { List, ListItem } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +22,7 @@ const SongsList = ({ allSongs, foundSongs, playerName }) => {
             {Object.keys(foundSongs).map((song, i) => {
                 const label = foundSongs[song] ?
                     ((foundSongs[song].status === "victory" ? t("Victory") : foundSongs[song].status === "defeat" ? t("Defeat") : t("Tie"))
-                        + t(" against ") + foundSongs[song]?.players.filter(player => player !== playerName).join(", ")) : "";
+                        + t(" against ") + (foundSongs[song]?.players || []).filter(player => player !== playerName).join(", ")) : "";
                 return (
                     <Tooltip
                         key={i}
@@ -70,7 +70,7 @@ const OneVsOne = ({
     const [combatStarted, setCombatStarted] = useState(false);
     const [combatTimer, setCombatTimer] = useState(0);
     const [isTieButtonDisabled, setIsTieButtonDisabled] = useState(false);
-    const [isRolling, setIsRolling] = useState(false); // État pour l'animation de dés
+    const tieTimeoutRef = useRef(null);
 
     // Boutons de préparation
     const handleReadyUp = () => {
@@ -86,16 +86,21 @@ const OneVsOne = ({
         setWantsTie(true);
         setIsTieButtonDisabled(true);
         // enable in 10 seconds
-        setTimeout(() => {
+        if (tieTimeoutRef.current) clearTimeout(tieTimeoutRef.current);
+        tieTimeoutRef.current = setTimeout(() => {
             setIsTieButtonDisabled(false);
             setWantsTie(false);
         }, 10000);
     };
 
+    useEffect(() => () => {
+        if (tieTimeoutRef.current) clearTimeout(tieTimeoutRef.current);
+    }, []);
+
     const sendToPlayers = useCallback((data) => {
         Object.keys(otherPlayersInfo).forEach(player => {
-            if ((otherPlayersInfo[player].battleState === "ready" || otherPlayersInfo[player].battleState === "fighting") && otherPlayersInfo[player].sendFunc) {
-                otherPlayersInfo[player].sendFunc(data);
+            if ((otherPlayersInfo[player]?.battleState === "ready" || otherPlayersInfo[player]?.battleState === "fighting") && otherPlayersInfo[player]?.sendFunc) {
+                otherPlayersInfo[player]?.sendFunc(data);
             }
         });
     }, [otherPlayersInfo]);
@@ -108,10 +113,10 @@ const OneVsOne = ({
         const areOthersReady =
             otherPlayersInfo &&
             Object.keys(otherPlayersInfo).every(
-                player => validStates.includes(otherPlayersInfo[player].battleState)
+                player => validStates.includes(otherPlayersInfo[player]?.battleState)
             );
         const nPlayersParticipating = Object.keys(otherPlayersInfo).filter(
-            player => otherPlayersInfo[player].battleState === "ready"
+            player => otherPlayersInfo[player]?.battleState === "ready"
         ).length + (battleState === "ready" ? 1 : 0);
 
         const allPlayersSet = isCurrentReady && areOthersReady && nPlayersParticipating >= 2;
@@ -119,25 +124,21 @@ const OneVsOne = ({
 
             // Déterminer le premier joueur par ordre lexicographique
             const sortedPlayers = [...roomPlayers].filter((player) => player === playerName ? battleState === "ready" :
-                                                    otherPlayersInfo[player].battleState === "ready")
+                                                    otherPlayersInfo[player]?.battleState === "ready")
                                                     .sort((a, b) => a.localeCompare(b));
                                                     
             const isSelector = sortedPlayers[0] === playerName;
             if (isSelector && fightIndex === null) {
-                // Le sélecteur choisit l'index aléatoire
-                setIsRolling(true); // Démarre l'animation de dés
-                // setTimeout(() => {
+                if (!filteredSongs || filteredSongs.length === 0) return;
                 const randomSong = filteredSongs[Math.floor(Math.random() * filteredSongs.length)];
                 const randomIndex = randomSong ? randomSong.index : null;
-                if (isNaN(randomIndex)) return;
+                if (!Number.isFinite(randomIndex)) return;
                 setFightIndex(randomIndex);
                 const startTime = Date.now() + 5000; // démarrage prévu dans 5s
                 // Envoyer l'index et l'heure de démarrage aux autres joueurs
                 sendToPlayers(JSON.stringify({ songIndex: randomIndex, startTime }));
                 setBattleStartTime(startTime);
                 setCountdown(Math.ceil((startTime - Date.now()) / 1000));
-                setIsRolling(false); // Arrête l'animation de dés
-                // }, 2500); // Durée de l'animation de dés
             } else if (!isSelector && fightIndex !== null && battleStartTime) {
                 // Les autres joueurs ont reçu l'index via RTC
                 setCountdown(Math.ceil((battleStartTime - Date.now()) / 1000));
@@ -165,7 +166,7 @@ const OneVsOne = ({
         // delete foundWords from otherPlayersInfo
         const newOtherPlayersInfo = { ...otherPlayersInfo };
         Object.keys(newOtherPlayersInfo).forEach(player => {
-            if (newOtherPlayersInfo[player].foundWords) {
+            if (newOtherPlayersInfo[player]?.foundWords) {
                 delete newOtherPlayersInfo[player].foundWords;
             }
         });
