@@ -1,15 +1,35 @@
-import React, { useRef, useCallback } from 'react';
-import { Button, Flex } from '@chakra-ui/react';
+import React, { useRef, useCallback, useState } from 'react';
+import {
+  Button,
+  Flex,
+  AlertDialog,
+  AlertDialogOverlay,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogBody,
+  AlertDialogFooter,
+} from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
+
+// Bornes de l'import de sauvegarde : seules les clés du jeu, en chaînes,
+// en nombre et taille raisonnables. Un fichier piégé ne doit pas pouvoir
+// écrire n'importe quelle clé du localStorage de l'origine.
+const MAX_IMPORT_KEYS = 2000;
+const MAX_IMPORT_VALUE_LENGTH = 200000;
+const MAX_IMPORT_FILE_SIZE = 5 * 1024 * 1024;
 
 const DBManager = () => {
   const { t } = useTranslation();
   const fileInputRef = useRef(null);
+  const cancelRef = useRef(null);
+  const [isResetOpen, setIsResetOpen] = useState(false);
 
   const resetDB = useCallback(() => {
     Object.keys(localStorage)
       .filter(key => key.startsWith('paroldle_'))
       .forEach(key => localStorage.removeItem(key));
+    setIsResetOpen(false);
+    window.location.reload();
   }, []);
 
   const handleSaveDB = useCallback(() => {
@@ -19,10 +39,10 @@ const DBManager = () => {
         acc[key] = localStorage.getItem(key);
         return acc;
       }, {});
-    
+
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    
+
     const a = document.createElement("a");
     a.href = url;
     a.download = "paroldle_db_backup.json";
@@ -34,13 +54,30 @@ const DBManager = () => {
 
   const handleFileUpload = useCallback((e) => {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
-    
+    if (file.size > MAX_IMPORT_FILE_SIZE) {
+      alert(t("Error loading DB"));
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
         const data = JSON.parse(event.target.result);
-        Object.entries(data).forEach(([key, value]) => {
+        if (!data || typeof data !== 'object' || Array.isArray(data)) {
+          throw new Error("Invalid backup format");
+        }
+        const entries = Object.entries(data).filter(([key, value]) =>
+          key.startsWith('paroldle_') &&
+          key.length <= 200 &&
+          typeof value === 'string' &&
+          value.length <= MAX_IMPORT_VALUE_LENGTH
+        );
+        if (entries.length === 0 || entries.length > MAX_IMPORT_KEYS) {
+          throw new Error("Invalid backup content");
+        }
+        entries.forEach(([key, value]) => {
           localStorage.setItem(key, value);
         });
         alert(t("DB loaded successfully"));
@@ -50,13 +87,14 @@ const DBManager = () => {
         alert(t("Error loading DB"));
       }
     };
+    reader.onerror = () => alert(t("Error loading DB"));
     reader.readAsText(file);
   }, [t]);
 
   return (
     <>
       <Flex gap={[2, 4]} direction={['column', 'row']}>
-        <Button colorScheme="red" onClick={resetDB} size={['sm', 'md']}>
+        <Button colorScheme="red" onClick={() => setIsResetOpen(true)} size={['sm', 'md']}>
           {t("Reset DB")}
         </Button>
         <Button colorScheme="blue" onClick={handleSaveDB} size={['sm', 'md']}>
@@ -68,10 +106,36 @@ const DBManager = () => {
       </Flex>
       <input
         type="file"
+        accept="application/json,.json"
         ref={fileInputRef}
         style={{ display: 'none' }}
         onChange={handleFileUpload}
+        aria-label={t("Load DB")}
       />
+      <AlertDialog
+        isOpen={isResetOpen}
+        leastDestructiveRef={cancelRef}
+        onClose={() => setIsResetOpen(false)}
+      >
+        <AlertDialogOverlay>
+          <AlertDialogContent>
+            <AlertDialogHeader fontSize="lg" fontWeight="bold">
+              {t("Reset DB")}
+            </AlertDialogHeader>
+            <AlertDialogBody>
+              {t("Are you sure you want to reset DB?")}
+            </AlertDialogBody>
+            <AlertDialogFooter>
+              <Button ref={cancelRef} onClick={() => setIsResetOpen(false)}>
+                {t("Cancel")}
+              </Button>
+              <Button colorScheme="red" onClick={resetDB} ml={3}>
+                {t("Reset DB")}
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialogOverlay>
+      </AlertDialog>
     </>
   );
 };

@@ -20,7 +20,6 @@ const TagItem = memo(({ word, index, totalCount, colors }) => (
 const GuessListDisplay = memo(({ guessList }) => {
   const colors = useColors();
   const { t } = useTranslation();
-  console.log('GuessListDisplay Rerendered');
 
   // Utiliser un style CSS mémorisé pour le scrollbar
   const scrollbarStyle = useMemo(() => ({
@@ -56,7 +55,7 @@ const GuessListDisplay = memo(({ guessList }) => {
       >
         {guessList.map((word, i) => (
           <TagItem 
-            key={i} 
+            key={word} 
             word={word} 
             index={i} 
             totalCount={totalCount} 

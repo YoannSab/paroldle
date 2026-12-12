@@ -1,31 +1,25 @@
+// Chargement du catalogue des chansons, mis en cache : le fichier fait
+// ~1,7 Mo, inutile de le retélécharger et le reparser à chaque chanson.
+let songsCatalogPromise = null;
+
+function getSongsCatalog() {
+    if (!songsCatalogPromise) {
+        songsCatalogPromise = (async () => {
+            const response = await fetch("/songs_lyrics.json");
+            if (!response.ok) {
+                throw new Error(`Impossible de charger le catalogue des chansons (HTTP ${response.status})`);
+            }
+            return response.json();
+        })();
+        // Ne pas mettre en cache un échec : un nouvel essai doit pouvoir réussir.
+        songsCatalogPromise.catch(() => { songsCatalogPromise = null; });
+    }
+    return songsCatalogPromise;
+}
+
 async function getSong(index) {
-    const response = await fetch("/songs_lyrics.json")
-    const data = await response.json();
+    const data = await getSongsCatalog();
     return data[index];
 }
 
-// async function getSongsInfo(songsFound) {
-//     const response = await fetch('/songs_lyrics.json');
-//     const data = await response.json();
-  
-//     const stylesCount = data.reduce((acc, song, index) => {
-//       const style = song.style;
-//       if (!acc[style]) {
-//         acc[style] = { count: 0, indices: [], n_found: 0 };
-//       }
-//       acc[style].count++;
-//       acc[style].indices.push(index);
-//         if (songsFound.includes(index)) {
-//             acc[style].n_found++;
-//         }
-
-//       return acc;
-//     }, {});
-  
-//     return stylesCount;
-//   }
-  
-export { getSong };
-
-
-
+export { getSong, getSongsCatalog };

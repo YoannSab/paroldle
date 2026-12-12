@@ -62,7 +62,6 @@ const InfoButton = memo(({ onInfoClick }) => (
 
 // Composant Header principal mémorisé
 const Header = memo(({ onInfoClick, trophies }) => {
-  console.log('Header Rerendered');
   
   return (
     <Box position="relative" mb={4}>

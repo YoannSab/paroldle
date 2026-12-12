@@ -125,13 +125,13 @@ const PodiumPosition = memo(({ position, score, place, textColor }) => {
                     </Text>
                     <HStack spacing={1}>
                         <Icon as={FaQuestionCircle} color="purple.500" boxSize={[2, 2.5, 3]} />
-                        <Text fontWeight="semibold" fontSize={["2xs", "xs", "sm"]}>{score.score.quiz?.score}{" "} pts</Text>
+                        <Text fontWeight="semibold" fontSize={["2xs", "xs", "sm"]}>{score.score?.quiz?.score}{" "} pts</Text>
                     </HStack>
                     <HStack spacing={1}>
                         <Icon as={FaMusic} color="blue.500" boxSize={[2, 2.5, 3]} />
-                        <Text fontWeight="semibold" fontSize={["2xs", "xs", "sm"]}>{score.score.song?.nGuesses}{" "}{t("words")}</Text>
+                        <Text fontWeight="semibold" fontSize={["2xs", "xs", "sm"]}>{score.score?.song?.nGuesses}{" "}{t("words")}</Text>
                     </HStack>
-                    {score.score.song?.status.includes('hardcore') && (
+                    {score.score?.song?.status?.includes('hardcore') && (
                         <Badge 
                             colorScheme="red" 
                             borderRadius="full" 
@@ -139,7 +139,7 @@ const PodiumPosition = memo(({ position, score, place, textColor }) => {
                             mt={1} 
                             fontSize={["2xs", "2xs", "sm"]}
                         >
-                            {score.score.song?.status.replace('victory_', '')}
+                            {score.score?.song?.status?.replace('victory_', '')}
                         </Badge>
                     )}
                 </VStack>
@@ -490,17 +490,33 @@ const UserStatistics = memo(({ dailyScores }) => {
         let maxScore = 0;
 
         entries.forEach(([_, entry]) => {
-            const score = entry.quiz?.score || 0;
+            const score = Number(entry?.quiz?.score) || 0;
             totalScore += score;
             if (score > maxScore) maxScore = score;
 
-            totalWords += (entry.song?.nGuesses && !isNaN(entry.song?.nGuesses)) ? entry.song?.nGuesses : 0;
+            const nGuesses = Number(entry?.song?.nGuesses);
+            totalWords += Number.isFinite(nGuesses) ? nGuesses : 0;
+        });
+
+        // Plus longue série de jours consécutifs réellement joués
+        const playedDays = new Set(entries.map(([date]) => date));
+        let maxStreak = 0;
+        playedDays.forEach((date) => {
+            const previousDay = new Date(new Date(date) - 86400000).toISOString().split('T')[0];
+            if (playedDays.has(previousDay)) return; // pas un début de série
+            let length = 0;
+            let cursor = date;
+            while (playedDays.has(cursor)) {
+                length++;
+                cursor = new Date(new Date(cursor) + 86400000).toISOString().split('T')[0];
+            }
+            if (length > maxStreak) maxStreak = length;
         });
 
         return {
             totalDays: entries.length,
             streak: currentStreak,
-            maxStreak: Math.max(currentStreak, 10), // Simulé - à remplacer par le calcul réel du streak max
+            maxStreak,
             maxScore,
             avgScore: Math.round(totalScore / entries.length),
             avgWords: Math.round(totalWords / entries.length)
@@ -568,7 +584,7 @@ const HistoryItem = memo(({ date, entry, index }) => {
             borderRadius="md"
             bg={itemBg}
             borderLeft="4px solid"
-            borderColor={entry.song?.status.includes('hardcore') ? "red.400" : "green.400"}
+            borderColor={entry?.song?.status?.includes('hardcore') ? "red.400" : "green.400"}
             transition="all 0.2s"
             _hover={{ transform: "translateX(5px)" }}
         >
@@ -583,7 +599,7 @@ const HistoryItem = memo(({ date, entry, index }) => {
                     mr={[0, 5]}
                     fontSize={["sm", "md"]}
                 >
-                    {stringDate(date)} - {entry.song?.title?? ""} ({entry.song?.artist?? ""})
+                    {stringDate(date)} - {entry?.song?.title?? ""} ({entry?.song?.artist?? ""})
                 </Text>
                 <Flex 
                     wrap="wrap"
@@ -591,12 +607,12 @@ const HistoryItem = memo(({ date, entry, index }) => {
                     mt={[1, 0]}
                 >
                     <Badge
-                        colorScheme={entry.song?.status.includes('hardcore') ? "red" : "green"}
+                        colorScheme={entry?.song?.status?.includes('hardcore') ? "red" : "green"}
                         borderRadius="full"
                         px={2}
                         fontSize={["2xs", "xs"]}
                     >
-                        {entry.song?.status.replace('victory_', '')}
+                        {entry?.song?.status?.replace('victory_', '')}
                     </Badge>
                     <Badge 
                         colorScheme="blue" 
@@ -606,7 +622,7 @@ const HistoryItem = memo(({ date, entry, index }) => {
                     >
                         <HStack spacing={1}>
                             <Icon as={FaMusic} boxSize={[2, 3]} />
-                            <Text>{entry.song?.nGuesses}{" "}{t("words")}</Text>
+                            <Text>{entry?.song?.nGuesses}{" "}{t("words")}</Text>
                         </HStack>
                     </Badge>
                     <Badge 
@@ -617,7 +633,7 @@ const HistoryItem = memo(({ date, entry, index }) => {
                     >
                         <HStack spacing={1}>
                             <Icon as={FaQuestionCircle} boxSize={[2, 3]} />
-                            <Text>{entry.quiz?.score} pts</Text>
+                            <Text>{entry?.quiz?.score} pts</Text>
                         </HStack>
                     </Badge>
                 </Flex>
@@ -788,13 +804,19 @@ const QuizTab = memo(({ dailyScores, setDailySongOrQuiz, setIsReady, dailyTotalP
         const scoresRef = ref(database, `daily_scores/${today}`);
         const unsubscribe = onValue(scoresRef, (snapshot) => {
             const data = snapshot.val();
-            if (data) {
-                const scoreArray = Object.entries(data).map(([playerName, score]) => ({ playerName, score }));
-                scoreArray.sort((a, b) => (b.score.quiz?.score || 0) - (a.score.quiz?.score || 0));
+            if (data && typeof data === 'object') {
+                // Lecture défensive : une entrée mal formée ne doit pas
+                // casser le podium pour tout le monde.
+                const scoreArray = Object.entries(data)
+                    .filter(([, score]) => score && typeof score === 'object')
+                    .map(([playerName, score]) => ({ playerName, score }));
+                scoreArray.sort((a, b) => (Number(b.score?.quiz?.score) || 0) - (Number(a.score?.quiz?.score) || 0));
                 setScores(scoreArray);
             } else {
                 setScores([]);
             }
+        }, (error) => {
+            console.error("Error listening to daily scores", error);
         });
         return () => unsubscribe();
     }, [today]);

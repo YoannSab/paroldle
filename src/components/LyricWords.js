@@ -51,6 +51,10 @@ const MaskedText = memo(({
   partialMatch 
 }) => (
   <Box
+    as="button"
+    type="button"
+    aria-label={showWordLength ? `${word.length}` : undefined}
+    aria-pressed={showWordLength}
     ml={marginLeft}
     backgroundColor={otherPlayersFound ? colors.otherPlayersGuessBg : colors.maskedWordBg}
     display="inline-block"

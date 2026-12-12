@@ -1,79 +1,128 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 
+// Découpage en mots et gestion de l'apostrophe
+function splitTranscriptWords(transcript, lang) {
+  const rawWords = transcript.split(/\s+/).filter(word => word.length > 0);
+  return rawWords.flatMap((word) => {
+    const match = word.match(/^([^']+)'(.+)$/);
+    if (match) {
+      if (lang === "en-US") {
+        if (word.toLowerCase().includes("n't")) {
+          return [word];
+        }
+        return [match[1], "'" + match[2]];
+      }
+      return [match[1] + "'", match[2]];
+    }
+    return [word];
+  });
+}
+
 const useVoiceRecognition = ({ onResult, lang }) => {
   const recognitionRef = useRef(null);
   const [isListening, setIsListening] = useState(false);
-  const recognizedWordsRef = useRef([]);
+  // Intention de l'utilisateur, distincte de l'état réel du moteur :
+  // permet de redémarrer après un arrêt automatique sans boucle d'erreurs.
+  const wantListeningRef = useRef(false);
+  // Nombre de mots déjà envoyés par index de résultat : un mot répété
+  // (refrain) est envoyé à chaque occurrence, contrairement à une
+  // déduplication par valeur.
+  const sentWordCountsRef = useRef({});
+  // Callback toujours à jour sans recréer l'instance SpeechRecognition.
+  const onResultRef = useRef(onResult);
+  onResultRef.current = onResult;
 
   useEffect(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      console.log("La reconnaissance vocale n'est pas supportée par ce navigateur.");
       return;
     }
-    recognitionRef.current = new SpeechRecognition();
-    recognitionRef.current.lang = lang || 'fr-FR';
-    recognitionRef.current.continuous = true;
-    recognitionRef.current.interimResults = true;
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognitionRef.current = recognition;
 
-    recognitionRef.current.onresult = (event) => {
-      let transcript = "";
+    recognition.onresult = (event) => {
       for (let i = event.resultIndex; i < event.results.length; i++) {
-        transcript += event.results[i][0].transcript;
-      }
-      // Découpage en mots et gestion de l'apostrophe
-      const rawWords = transcript.split(/\s+/).filter(word => word.length > 0);
-      const words = rawWords.flatMap((word) => {
-        const match = word.match(/^([^']+)'(.+)$/);
-        if (match) {
-          if (recognitionRef.current.lang === "en-US") {
-            if (word.toLowerCase().includes("n't")) {
-              return [word];
-            }
-            return [match[1], "'" + match[2]];
-          }
-          return [match[1] + "'", match[2]];
+        const words = splitTranscriptWords(event.results[i][0].transcript, recognition.lang);
+        const alreadySent = sentWordCountsRef.current[i] || 0;
+        if (words.length > alreadySent) {
+          words.slice(alreadySent).forEach((word) => onResultRef.current(word));
+          sentWordCountsRef.current[i] = words.length;
         }
-        return [word];
-      });
-      const newWords = words.filter(word => !recognizedWordsRef.current.includes(word));
-      if (newWords.length > 0) {
-        newWords.forEach((word) => {
-          onResult(word);
-        });
-        recognizedWordsRef.current = words;
       }
     };
 
-    recognitionRef.current.onerror = (event) => {
+    recognition.onerror = (event) => {
       console.error("Erreur de reconnaissance vocale :", event.error);
+      // Erreurs définitives : on arrête proprement au lieu de laisser
+      // l'interface croire que le micro écoute encore.
+      if (['not-allowed', 'service-not-allowed', 'audio-capture'].includes(event.error)) {
+        wantListeningRef.current = false;
+        setIsListening(false);
+      }
     };
 
-    recognitionRef.current.onend = () => {
-      if (isListening) {
-        recognitionRef.current.start();
+    recognition.onend = () => {
+      sentWordCountsRef.current = {};
+      if (wantListeningRef.current) {
+        try {
+          recognition.start();
+        } catch {
+          wantListeningRef.current = false;
+          setIsListening(false);
+        }
+      } else {
+        setIsListening(false);
       }
     };
 
     return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
+      wantListeningRef.current = false;
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      try {
+        recognition.stop();
+      } catch {
+        // déjà arrêté
       }
+      recognitionRef.current = null;
     };
-  }, [lang, onResult, isListening]);
+  }, []);
+
+  useEffect(() => {
+    if (recognitionRef.current) {
+      recognitionRef.current.lang = lang || 'fr-FR';
+    }
+  }, [lang]);
 
   const toggleListening = useCallback(() => {
-    if (!recognitionRef.current) return;
-    if (!isListening) {
-      recognizedWordsRef.current = [];
-      recognitionRef.current.start();
-      setIsListening(true);
+    const recognition = recognitionRef.current;
+    if (!recognition) return;
+    if (!wantListeningRef.current) {
+      sentWordCountsRef.current = {};
+      wantListeningRef.current = true;
+      try {
+        recognition.start();
+        setIsListening(true);
+      } catch (error) {
+        // InvalidStateError si le moteur tourne déjà : on resynchronise l'état.
+        console.error("Erreur de reconnaissance vocale :", error);
+        wantListeningRef.current = false;
+        setIsListening(false);
+      }
     } else {
-      recognitionRef.current.stop();
+      wantListeningRef.current = false;
+      try {
+        recognition.stop();
+      } catch {
+        // déjà arrêté
+      }
       setIsListening(false);
-      recognizedWordsRef.current = [];
+      sentWordCountsRef.current = {};
     }
-  }, [isListening]);
+  }, []);
 
   return { isListening, toggleListening };
 };

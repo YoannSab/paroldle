@@ -76,7 +76,7 @@ const LyricsYear = memo(({ song, gameModeRef }) => {
     <Box textAlign="center" mb={2}>
       <Heading as="h3" fontSize={["md", "lg", "xl"]}>
         <LyricWords
-          word={song.year.toString()}
+          word={String(song.year ?? "")}
           found={true}
           fontSize="inherit"
         />
@@ -227,7 +227,6 @@ const LyricsComponent = memo(({
     if (!song || index === null || gameModeRef.current === "") return;
     
     setIsReady(false);
-    console.log(`Loading game data for song ${index}...`);
 
     if (gameModeRef.current !== "battle") {
       // Charger les données depuis localStorage
@@ -237,15 +236,24 @@ const LyricsComponent = memo(({
       const storedSemanticPartial = getLocalStorageItem(`paroldle_${gameModeRef.current}_semanticPartial_${index}`);
       
       // Convertir les tableaux stockés en Sets pour une meilleure performance
+      const asIndexSet = (value, fallback) => new Set(
+        (Array.isArray(value) ? value : fallback).filter((i) => Number.isFinite(i))
+      );
+      const asSectionObject = (value) => (
+        value && typeof value === 'object' && !Array.isArray(value)
+          ? { title: value.title || {}, lyrics: value.lyrics || {}, artist: value.artist || {} }
+          : { title: {}, lyrics: {}, artist: {} }
+      );
       setFound({
-        title: storedFound ? new Set(storedFound.title) : new Set(initialFound.title),
-        lyrics: storedFound ? new Set(storedFound.lyrics) : new Set(initialFound.lyrics),
-        artist: storedFound ? new Set(storedFound.artist) : new Set(initialFound.artist),
+        title: asIndexSet(storedFound?.title, initialFound.title),
+        lyrics: asIndexSet(storedFound?.lyrics, initialFound.lyrics),
+        artist: asIndexSet(storedFound?.artist, initialFound.artist),
       });
-      
-      setPartial(storedPartial || { title: {}, lyrics: {}, artist: {} });
-      setSemanticPartial(storedSemanticPartial || { title: {}, lyrics: {}, artist: {} });
-      setClues(storedClues !== null ? parseInt(storedClues, 10) : N_CLUES);
+
+      setPartial(asSectionObject(storedPartial));
+      setSemanticPartial(asSectionObject(storedSemanticPartial));
+      const parsedClues = parseInt(storedClues, 10);
+      setClues(Number.isFinite(parsedClues) && parsedClues >= 0 ? parsedClues : N_CLUES);
     } else {
       // Mode battle - utiliser les valeurs initiales
       setFound({
@@ -261,7 +269,7 @@ const LyricsComponent = memo(({
     setCurrentFound({ title: new Set(), lyrics: new Set(), artist: new Set() });
     setGuessFeedback({ perfect_match: 0, partial_match: 0 });
     setIsReady(true);
-  }, [song]);
+  }, [song, index, gameMode]);
 
   // Sauvegarder les mots trouvés dans localStorage
   useEffect(() => {
@@ -451,7 +459,7 @@ const LyricsComponent = memo(({
         setGameState("victory_normal");
       }
     }
-  }, [found]);
+  }, [found, gameState, gameMode, isReady, title, lyrics, artist, setGameState]);
 
   // Statistiques et fonctions pour les indices
   const totalLyricsAlpha = useMemo(() => 
@@ -500,13 +508,13 @@ const LyricsComponent = memo(({
   // Fonction pour acheter des indices
   const handleBuyClues = useCallback(() => {
     if (trophies < CLUE_COST_TROPHIES) {
-      alert("Pas assez de trophées pour acheter des indices.");
+      alert(t("Not enough trophies to buy clues."));
       return;
     }
     
     setTrophies(prev => prev - CLUE_COST_TROPHIES);
     setClues(prev => prev + CLUE_COST_COUNT);
-  }, [trophies, setTrophies]);
+  }, [trophies, setTrophies, t]);
 
   // Mémoriser la structure des paroles pour éviter des recalculs coûteux
   const { _, leftColumn, rightColumn } = useMemo(() => {
@@ -540,8 +548,11 @@ const LyricsComponent = memo(({
 
     Object.keys(otherPlayersInfo).forEach(player => {
       const playerFound = otherPlayersInfo[player]?.foundWords || {};
-      Object.keys(playerFound).forEach(section => {
-        playerFound[section].forEach(i => otherPlayersFound[section].add(i));
+      ['title', 'lyrics', 'artist'].forEach(section => {
+        const indices = playerFound[section];
+        if (indices && typeof indices.forEach === 'function') {
+          indices.forEach(i => { if (Number.isFinite(i)) otherPlayersFound[section].add(i); });
+        }
       });
     });
     return otherPlayersFound;
@@ -561,8 +572,6 @@ const LyricsComponent = memo(({
   }), [found, currentFound, showAllSong, gameState, showSemanticPartial, semanticPartial, partial, otherPlayersFound]);
 
   
-  console.log('LyricsComponent Rerendered');
-
   // Gérer les cas particuliers
   if (index === null) {
     return (
@@ -651,7 +660,7 @@ const LyricsComponent = memo(({
               variant="outline"
               size={["xs", "md"]}
               colorScheme="teal"
-              aria-label="Obtenir un indice"
+              aria-label={t("Get a clue")}
               isDisabled={clues <= 0}
             />
             <Box

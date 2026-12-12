@@ -137,7 +137,6 @@ const Filters = memo(({
 }) => {
   const colors = useColors();
   const { t } = useTranslation();
-  console.log('Filters Rerendered');
   // Utiliser directement les arrays pour les breakpoints plutôt que des objets
   // Cela évite de recalculer à chaque rendu ou redimensionnement
   const padding = useBreakpointValue([3, 3, 6]);

@@ -1,8 +1,150 @@
-import { render, screen } from '@testing-library/react';
-import App from './App';
+import seedrandom from 'seedrandom';
+import generateQuiz, { getRandomYears, shuffleArray } from './generate_quiz';
+import { stringToList, matchWord, isAlphanumeric } from './lyricsUtils';
+import { isValidRoomId, isValidPlayerName } from './utils/validation';
+import { resources } from './i18n';
 
-test('renders learn react link', () => {
-  render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+describe('getRandomYears', () => {
+  const currentYear = new Date().getFullYear();
+
+  test('termine pour une chanson de l’année courante', () => {
+    const years = getRandomYears(currentYear, 5, seedrandom('test'));
+    expect(years).toHaveLength(5);
+    expect(new Set(years).size).toBe(5);
+    expect(years).toContain(currentYear);
+    years.forEach((y) => expect(Number.isFinite(y)).toBe(true));
+  });
+
+  test('termine pour l’année précédente', () => {
+    const years = getRandomYears(currentYear - 1, 5, seedrandom('test'));
+    expect(years).toHaveLength(5);
+    expect(new Set(years).size).toBe(5);
+    expect(years).toContain(currentYear - 1);
+  });
+
+  test('accepte une année en chaîne et la normalise en nombre', () => {
+    const years = getRandomYears('1999', 5, seedrandom('test'));
+    expect(years).toContain(1999);
+    years.forEach((y) => expect(typeof y).toBe('number'));
+  });
+
+  test('retourne un tableau vide pour une année invalide', () => {
+    expect(getRandomYears(undefined, 5)).toEqual([]);
+    expect(getRandomYears('pas une année', 5)).toEqual([]);
+    expect(getRandomYears(NaN, 5)).toEqual([]);
+  });
+});
+
+describe('shuffleArray', () => {
+  test('est déterministe avec un générateur seedé et ne mute pas l’entrée', () => {
+    const input = [1, 2, 3, 4, 5, 6, 7, 8];
+    const a = shuffleArray(input, seedrandom('graine'));
+    const b = shuffleArray(input, seedrandom('graine'));
+    expect(a).toEqual(b);
+    expect([...a].sort((x, y) => x - y)).toEqual(input);
+    expect(input).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+});
+
+describe('generateQuiz', () => {
+  const songs = {
+    42: { title: 'Titre', author: 'Artiste', album: 'Album', year: '2020' },
+  };
+  const artists = {
+    Artiste: {
+      type: 'Person',
+      birth_date: '1980',
+      country: 'FR',
+      albums: [
+        { title: 'Album', image: 'album.png' },
+        { title: 'Autre', image: 'autre.png' },
+      ],
+      top_tracks: ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six'],
+      similar_artists: ['Voisin1', 'Voisin2'],
+    },
+    Voisin1: { top_tracks: ['A1', 'A2', 'A3'] },
+    Voisin2: { top_tracks: ['B1', 'B2', 'B3'] },
+  };
+
+  beforeEach(() => {
+    global.fetch = jest.fn((url) => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve(url.includes('artists') ? artists : songs),
+    }));
+  });
+
+  afterEach(() => {
+    delete global.fetch;
+  });
+
+  test('est déterministe pour une même chanson le même jour', async () => {
+    const first = await generateQuiz('42');
+    const second = await generateQuiz('42');
+    expect(second).toEqual(first);
+  });
+
+  test('normalise l’année de sortie en nombre, comme les options', async () => {
+    const { quiz } = await generateQuiz('42');
+    const yearQuestion = quiz.questions.find((q) => q.type === 'year');
+    expect(typeof yearQuestion.correctAnswer).toBe('number');
+    expect(yearQuestion.correctAnswer).toBe(2020);
+    expect(yearQuestion.options).toContain(2020);
+    yearQuestion.options.forEach((y) => expect(typeof y).toBe('number'));
+  });
+
+  test('rejette proprement une chanson inconnue', async () => {
+    await expect(generateQuiz('inconnue')).rejects.toThrow();
+  });
+});
+
+describe('stringToList / matchWord', () => {
+  test('tokenise le français avec apostrophes', () => {
+    expect(stringToList("l'amour toujours", 'french')).toEqual(["l'", 'amour', 'toujours', '\n']);
+  });
+
+  test('normalise l’apostrophe typographique', () => {
+    expect(stringToList('l’amour', 'french')).toEqual(["l'", 'amour', '\n']);
+    expect(matchWord('l’amour', "l'amour", 'french').match).toBe(true);
+  });
+
+  test('tokenise les contractions anglaises', () => {
+    expect(stringToList("don't stop", 'english')).toEqual(["don't", 'stop', '\n']);
+  });
+
+  test('matchWord ignore les accents et la casse', () => {
+    expect(matchWord('ete', 'Été', 'french').match).toBe(true);
+    expect(matchWord('bonjour', 'bonsoir', 'french').match).toBe(false);
+  });
+
+  test('isAlphanumeric', () => {
+    expect(isAlphanumeric('mot')).toBe(true);
+    expect(isAlphanumeric(',')).toBe(false);
+  });
+});
+
+describe('validation des identifiants Firebase', () => {
+  test('roomId', () => {
+    expect(isValidRoomId('salle-1_2')).toBe(true);
+    expect(isValidRoomId('../autre')).toBe(false);
+    expect(isValidRoomId('a/b')).toBe(false);
+    expect(isValidRoomId('')).toBe(false);
+    expect(isValidRoomId('x'.repeat(33))).toBe(false);
+  });
+
+  test('playerName', () => {
+    expect(isValidPlayerName('Yoann')).toBe(true);
+    expect(isValidPlayerName('a/b')).toBe(false);
+    expect(isValidPlayerName('../admin')).toBe(false);
+    expect(isValidPlayerName('nom.avec.point')).toBe(false);
+    expect(isValidPlayerName('')).toBe(false);
+    expect(isValidPlayerName('x'.repeat(31))).toBe(false);
+  });
+});
+
+describe('i18n', () => {
+  test('parité des clés FR / EN', () => {
+    const frKeys = Object.keys(resources.fr.translation).sort();
+    const enKeys = Object.keys(resources.en.translation).sort();
+    expect(frKeys).toEqual(enKeys);
+  });
 });

@@ -12,9 +12,11 @@ import {
     Grid,
     useDisclosure,
 } from '@chakra-ui/react';
+import { useTranslation } from 'react-i18next';
 
 const ProfilePictureModal = ({selectedImage, setSelectedImage}) => {
     const { isOpen, onOpen, onClose } = useDisclosure();
+    const { t } = useTranslation();
 
     const handleImageClick = (image) => {
         setSelectedImage(image);
@@ -26,51 +28,62 @@ const ProfilePictureModal = ({selectedImage, setSelectedImage}) => {
 
     const handleSave = () => {
         // Save the selected image
-        console.log('Selected Image:', selectedImage);
         onClose();
     };
 
     return (
         <>
-            <Image
-                src={`/characters/${selectedImage}.png`}
-                alt="Profile Picture"
-                boxSize={{ base: '70px', sm: '80px', md: '110px' }}
-                objectFit="cover"
-                cursor="pointer"
-                border={'3px solid black'}
-                _hover={{ transform: 'scale(1.1)', transition: 'transform 0.2s' }}
+            <Button
+                variant="unstyled"
                 onClick={onOpen}
-            />
+                aria-label={t("Select Profile Picture")}
+                height="auto"
+                _hover={{ transform: 'scale(1.1)', transition: 'transform 0.2s' }}
+            >
+                <Image
+                    src={`/characters/${selectedImage}.png`}
+                    alt=""
+                    boxSize={{ base: '70px', sm: '80px', md: '110px' }}
+                    objectFit="cover"
+                    border={'3px solid black'}
+                />
+            </Button>
 
             <Modal isOpen={isOpen} onClose={onClose} size={{ base: "xs", xl: "md" }}>
                 <ModalOverlay />
                 <ModalContent mx={2}>
-                    <ModalHeader fontSize={{ base: "md", xl: "xl" }}>Select Profile Picture</ModalHeader>
+                    <ModalHeader fontSize={{ base: "md", xl: "xl" }}>{t("Select Profile Picture")}</ModalHeader>
                     <ModalCloseButton />
                     <ModalBody>
                         <Grid templateColumns={{ base: "repeat(4, 1fr)", sm: "repeat(4, 1fr)", xl: "repeat(5, 1fr)" }} gap={2}>
                             {images.map((image, index) => (
-                                <Image
+                                <Button
                                     key={index}
-                                    src={`/characters/${image}.png`}
-                                    alt={`Profile ${index}`}
-                                    boxSize={{ base: '50px', sm: '70px', xl: '100px' }}
-                                    objectFit="cover"
-                                    cursor="pointer"
-                                    _hover={{ transform: 'scale(1.1)' }}
-                                    border={selectedImage === image ? '3px solid blue' : 'none'}
+                                    variant="unstyled"
+                                    height="auto"
+                                    aria-label={`${t("Select Profile Picture")} ${index + 1}`}
+                                    aria-pressed={selectedImage === image}
                                     onClick={() => handleImageClick(image)}
-                                />
+                                    _hover={{ transform: 'scale(1.1)' }}
+                                >
+                                    <Image
+                                        src={`/characters/${image}.png`}
+                                        alt=""
+                                        loading="lazy"
+                                        boxSize={{ base: '50px', sm: '70px', xl: '100px' }}
+                                        objectFit="cover"
+                                        border={selectedImage === image ? '3px solid blue' : 'none'}
+                                    />
+                                </Button>
                             ))}
                         </Grid>
                     </ModalBody>
 
                     <ModalFooter>
                         <Button colorScheme="blue" mr={3} onClick={handleSave} size={{ base: "sm", sm: "md" }}>
-                            Save
+                            {t("Save")}
                         </Button>
-                        <Button variant="ghost" onClick={onClose} size={{ base: "sm", sm: "md" }}>Cancel</Button>
+                        <Button variant="ghost" onClick={onClose} size={{ base: "sm", sm: "md" }}>{t("Cancel")}</Button>
                     </ModalFooter>
                 </ModalContent>
             </Modal>

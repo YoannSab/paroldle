@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
     AlertDialog, AlertDialogOverlay, AlertDialogContent, AlertDialogHeader,
     AlertDialogBody, AlertDialogFooter, Button, Icon, Flex
@@ -8,9 +8,11 @@ import { useTranslation } from 'react-i18next';
 
 const TieRequestDialog = ({ isOpen, onClose, onAccept }) => {
     const { t } = useTranslation();
+    const refuseRef = useRef(null);
 
     return (
         <AlertDialog
+            leastDestructiveRef={refuseRef}
             isOpen={isOpen}
             onClose={onClose}
             isCentered
@@ -43,8 +45,9 @@ const TieRequestDialog = ({ isOpen, onClose, onAccept }) => {
                 </AlertDialogBody>
 
                 <AlertDialogFooter flexDirection={{ base: "column", sm: "row" }} gap={{ base: 2, sm: 0 }}>
-                    <Button 
-                        onClick={onClose} 
+                    <Button
+                        ref={refuseRef}
+                        onClick={onClose}
                         colorScheme="red" 
                         w={{ base: "100%", sm: "auto" }}
                         mr={{ base: 0, sm: 3 }}

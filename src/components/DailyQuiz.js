@@ -30,12 +30,13 @@ import { CheckIcon, CloseIcon } from '@chakra-ui/icons';
 import { PiApproximateEqualsBold, PiMagnifyingGlassBold } from 'react-icons/pi';
 import Confetti from 'react-confetti';
 import generateQuiz from '../generate_quiz';
-import { ref, get, set } from 'firebase/database';
+import { ref, runTransaction } from 'firebase/database';
 import { database } from '../firebase';
 import Loading from './Loading';
 import { isAlphanumeric, matchWord, stringToList } from '../lyricsUtils';
 import { useTranslation } from 'react-i18next';
 import { setLocalStorageItem, getLocalStorageItem } from '../hooks/useLocalStorage';
+import { isValidPlayerName } from '../utils/validation';
 
 // Constantes - définies en dehors du composant pour éviter des recréations inutiles
 const BUTTON_STYLES = {
@@ -61,6 +62,7 @@ const POINTS_CONFIG = {
 const MultipleChoiceQuestion = memo(({ options, correctAnswer, onAnswer, userAnswer, questionType }) => {
     const toast = useToast();
     const [attempts, setAttempts] = useState(0);
+    const [triedOptions, setTriedOptions] = useState([]);
     const [selectedOption, setSelectedOption] = useState(null);
     const [showFeedback, setShowFeedback] = useState(false);
     const { t } = useTranslation();
@@ -71,7 +73,8 @@ const MultipleChoiceQuestion = memo(({ options, correctAnswer, onAnswer, userAns
 
 
     const handleOptionClick = useCallback((option) => {
-        if (userAnswer) return;
+        if (userAnswer || triedOptions.includes(option)) return;
+        setTriedOptions(prev => [...prev, option]);
         
         setSelectedOption(option);
         const isCorrect = option === correctAnswer;
@@ -97,10 +100,10 @@ const MultipleChoiceQuestion = memo(({ options, correctAnswer, onAnswer, userAns
             duration: 2000,
             isClosable: true,
         });
-    }, [attempts, correctAnswer, onAnswer, toast, userAnswer, t]);
+    }, [attempts, triedOptions, correctAnswer, onAnswer, toast, userAnswer, t]);
 
     const customCountryFlag = useCallback((code) =>
-        <Image src={`https://flagsapi.com/${code}/flat/64.png`} boxSize={flagSize} mr={1} />,
+        <Image src={`https://flagsapi.com/${code}/flat/64.png`} alt="" boxSize={flagSize} mr={1} />,
         [flagSize]
     );
 
@@ -141,6 +144,7 @@ const ImageQuestion = memo(({ options, correctAnswer, onAnswer, userAnswer }) =>
     const toast = useToast();
     const [selectedOption, setSelectedOption] = useState(null);
     const [attempts, setAttempts] = useState(0);
+    const [triedTitles, setTriedTitles] = useState([]);
     const [showFeedback, setShowFeedback] = useState(false);
     const { t } = useTranslation();
 
@@ -154,7 +158,8 @@ const ImageQuestion = memo(({ options, correctAnswer, onAnswer, userAnswer }) =>
     const boxPadding = useBreakpointValue({ base: 1, sm: 1.5, md: 2 });
 
     const handleSelect = useCallback((option) => {
-        if (userAnswer) return;
+        if (userAnswer || triedTitles.includes(option.title)) return;
+        setTriedTitles(prev => [...prev, option.title]);
         
         setSelectedOption(option);
         const isCorrect = option.title === correctAnswer.title;
@@ -179,7 +184,7 @@ const ImageQuestion = memo(({ options, correctAnswer, onAnswer, userAnswer }) =>
 
         setShowFeedback(true);
         setTimeout(() => setShowFeedback(false), 1500);
-    }, [attempts, correctAnswer, onAnswer, toast, userAnswer, t]);
+    }, [attempts, triedTitles, correctAnswer, onAnswer, toast, userAnswer, t]);
 
     return (
         <Flex
@@ -202,6 +207,10 @@ const ImageQuestion = memo(({ options, correctAnswer, onAnswer, userAnswer }) =>
                 
                 return (
                     <Box
+                        as="button"
+                        type="button"
+                        aria-label={option.title}
+                        aria-pressed={isSelected}
                         key={idx}
                         borderWidth={borderWidth}
                         borderColor={borderColor}
@@ -319,16 +328,18 @@ const WordByWordLyricsInput = memo(({ correctAnswers, labels, onComplete, userAn
     // Vérifier si des titres ont été trouvés
     useEffect(() => {
         const newTitlesFound = titlesState.map(titleWords => titleWords.every(item => item.found));
-        const foundNewTitle = newTitlesFound.some((found, i) => !titlesFound[i] && found);
-        
-        if (foundNewTitle && !userAnswer?.isFinished) {
+        const newlyFoundCount = newTitlesFound.filter((found, i) => !titlesFound[i] && found).length;
+
+        if (newlyFoundCount > 0 && !userAnswer?.isFinished) {
+            // Une réponse peut compléter plusieurs titres/artistes d'un coup :
+            // les points sont multipliés par le nombre nouvellement complété.
+            const pointsWon = newlyFoundCount * POINTS_CONFIG.songs.perSong;
             toast({
-                title: `${labels ? t("Artist") : t("Title")} ${t('found')} ! +${POINTS_CONFIG.songs.perSong} points`,
+                title: `${labels ? t("Artist") : t("Title")} ${t('found')} ! +${pointsWon} points`,
                 status: "success",
                 duration: 2000,
             });
 
-            const pointsWon = POINTS_CONFIG.songs.perSong;
             const allFound = titlesState.every(titleWords => titleWords.every(item => item.found));
             
             if (allFound) {
@@ -404,6 +415,7 @@ const WordByWordLyricsInput = memo(({ correctAnswers, labels, onComplete, userAn
                 </Flex>
                 <Flex mt={[2, 4]} align="center" justify="center" gap={2}>
                     <Input
+                        aria-label={t("Enter a word...")}
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         placeholder={useBreakpointValue({ base: t("Word..."), md: t("Enter a word...") })}
@@ -531,17 +543,23 @@ const IntruderQuestion = memo(({ question, onAnswer, userAnswer }) => {
                             onClick={() => {
                                 if (userAnswer) return;
                                 setShowFeedback(false);
-                                setSelectedTracks(prev =>
-                                    prev.includes(track)
-                                        ? prev.filter(t => t !== track)
-                                        : [...prev, track]
-                                );
+                                setSelectedTracks(prev => {
+                                    if (prev.includes(track)) {
+                                        return prev.filter(t => t !== track);
+                                    }
+                                    if (prev.length >= 2) {
+                                        toast({ title: t("Select 2 tracks"), status: "warning" });
+                                        return prev;
+                                    }
+                                    return [...prev, track];
+                                });
                             }}
                             colorScheme={colorScheme}
                             _hover={{ transform: 'scale(1.02)', shadow: 'md' }}
                             borderWidth={selectedTracks.includes(track) ? "4px" : "1px"}
                             variant="solid"
                             isDisabled={!!userAnswer}
+                            aria-pressed={selectedTracks.includes(track)}
                             leftIcon={colorScheme === 'green' ? <CheckIcon /> : colorScheme === 'red' ? <CloseIcon /> : null}
                             {...BUTTON_STYLES}
                         >
@@ -580,6 +598,8 @@ const PlayerNameInput = memo(({ playerName, setPlayerName }) => {
 
     return (
         <Input
+            aria-label={t("Your Name")}
+            maxLength={30}
             placeholder={t("Your Name")}
             size={['sm', 'md', 'lg']}
             variant="filled"
@@ -736,8 +756,6 @@ const DailyQuizFooter = memo(
 --------------------------------------------------------------------------- */
 const DailyQuiz = ({ songId, dailyScores, setDailyScores, totalPoints, setTotalPoints }) => {
 
-    console.log("DailyQuiz re-rendered");
-
     const toast = useToast();
     const { t } = useTranslation();
     
@@ -756,6 +774,7 @@ const DailyQuiz = ({ songId, dailyScores, setDailyScores, totalPoints, setTotalP
     const [quizSaved, setQuizSaved] = useState(false);
     const [playerName, setPlayerName] = useState('');
     const [quiz, setQuiz] = useState(null);
+    const [loadError, setLoadError] = useState(false);
     
     // Références pour minimiser les re-renders
     const quizRef = useRef(null);
@@ -772,20 +791,16 @@ const DailyQuiz = ({ songId, dailyScores, setDailyScores, totalPoints, setTotalP
         if (songId === null) return;
         
         const savedQuiz = getLocalStorageItem(localKey);
-        if (savedQuiz) {
-            try {
-                // Récupérer l'état sauvegardé
-                setQuiz(savedQuiz.quiz);
-                setCurrentQuestion(savedQuiz.currentQuestion);
-                setLastUnlockedQuestion(savedQuiz.lastUnlockedQuestion);
-                setAnswers(savedQuiz.answers);
-                setTotalPoints(savedQuiz.totalPoints);
-                setCompletedQuestions(savedQuiz.completedQuestions);
-                setQuizEnded(savedQuiz.quizEnded);
-                setQuizSaved(savedQuiz.quizSaved);
-            } catch (error) {
-                console.error("Erreur lors du parsing du quiz sauvegardé", error);
-            }
+        if (savedQuiz && savedQuiz.quiz && Array.isArray(savedQuiz.quiz.questions)) {
+            // Récupérer l'état sauvegardé, en validant sa forme
+            setQuiz(savedQuiz.quiz);
+            setCurrentQuestion(Number.isFinite(savedQuiz.currentQuestion) ? savedQuiz.currentQuestion : 0);
+            setLastUnlockedQuestion(Number.isFinite(savedQuiz.lastUnlockedQuestion) ? savedQuiz.lastUnlockedQuestion : 0);
+            setAnswers(savedQuiz.answers && typeof savedQuiz.answers === 'object' ? savedQuiz.answers : {});
+            setTotalPoints(Number.isFinite(savedQuiz.totalPoints) ? savedQuiz.totalPoints : 0);
+            setCompletedQuestions(savedQuiz.completedQuestions && typeof savedQuiz.completedQuestions === 'object' ? savedQuiz.completedQuestions : {});
+            setQuizEnded(Boolean(savedQuiz.quizEnded));
+            setQuizSaved(Boolean(savedQuiz.quizSaved));
         } else {
             // Générer un nouveau quiz
             generateQuiz(songId).then(({ quiz }) => {
@@ -803,6 +818,9 @@ const DailyQuiz = ({ songId, dailyScores, setDailyScores, totalPoints, setTotalP
                     quizSaved: false
                 };
                 setLocalStorageItem(localKey, initialState);
+            }).catch((error) => {
+                console.error("Erreur lors de la génération du quiz", error);
+                setLoadError(true);
             });
         }
     }, [songId, localKey, setTotalPoints]);
@@ -888,7 +906,8 @@ const DailyQuiz = ({ songId, dailyScores, setDailyScores, totalPoints, setTotalP
 
     // Fonction de sauvegarde du score dans Firebase
     const saveScore = useCallback((playerName, dailyScores, toast) => {
-        if (!playerName) {
+        const name = typeof playerName === 'string' ? playerName.trim() : '';
+        if (!name) {
             toast({
                 title: t("Please enter a name"),
                 status: "warning",
@@ -896,48 +915,46 @@ const DailyQuiz = ({ songId, dailyScores, setDailyScores, totalPoints, setTotalP
             });
             return;
         }
-        
+        if (!isValidPlayerName(name)) {
+            toast({
+                title: t("Invalid player name"),
+                status: "warning",
+                duration: 2000
+            });
+            return;
+        }
+
         const today = new Date().toISOString().split('T')[0];
-        
-        // Vérifier si le nom existe déjà
-        get(ref(database, `daily_scores/${today}/${playerName}`))
-            .then(snapshot => {
-                if (snapshot.exists()) {
-                    toast({
-                        title: t("The name is already in use"),
-                        status: "warning",
-                        duration: 2000
-                    });
-                    return;
-                }
-                
-                // Sauvegarder le score
-                set(ref(database, `daily_scores/${today}/${playerName}`), dailyScores[today])
-                    .then(() => {
-                        toast({
-                            title: t("Score saved!"),
-                            status: "success",
-                            duration: 2000
-                        });
-                        setQuizSaved(true);
-                    })
-                    .catch(error => {
-                        console.error("Error saving score:", error);
-                        toast({
-                            title: t("Error saving score"),
-                            status: "error",
-                            duration: 2000
-                        });
-                    });
-            })
-            .catch(error => {
-                console.error("Error checking existing name:", error);
+        const scoreData = dailyScores?.[today] || { quiz: { score: pointsRef.current } };
+
+        // Transaction : l'unicité du nom est vérifiée et écrite atomiquement,
+        // au lieu d'un get suivi d'un set qui laissait une race ouverte.
+        runTransaction(ref(database, `daily_scores/${today}/${name}`), (current) => {
+            if (current !== null && current !== undefined) return undefined; // nom déjà pris
+            return scoreData;
+        }).then(({ committed }) => {
+            if (!committed) {
                 toast({
-                    title: t("Error checking name"),
-                    status: "error",
+                    title: t("The name is already in use"),
+                    status: "warning",
                     duration: 2000
                 });
+                return;
+            }
+            toast({
+                title: t("Score saved!"),
+                status: "success",
+                duration: 2000
             });
+            setQuizSaved(true);
+        }).catch(error => {
+            console.error("Error saving score:", error);
+            toast({
+                title: t("Error saving score"),
+                status: "error",
+                duration: 2000
+            });
+        });
     }, [t]);
 
     // Préparer les props des composants enfants pour éviter les recréations inutiles
@@ -968,6 +985,18 @@ const DailyQuiz = ({ songId, dailyScores, setDailyScores, totalPoints, setTotalP
     }), [quizEnded, totalPoints, playerName, quizSaved, saveScore, dailyScores, toast]);
 
     // Afficher un loader si le quiz n'est pas encore chargé
+    if (!quiz && loadError) return (
+        <Box minH={400} textAlign="center" p={6}>
+            <Alert status="error" borderRadius="md" mb={4}>
+                <AlertIcon />
+                {t("Could not load the quiz")}
+            </Alert>
+            <Button colorScheme="blue" onClick={() => window.location.reload()}>
+                {t("Retry")}
+            </Button>
+        </Box>
+    );
+
     if (!quiz) return (
         <Box minH={400}>
             <Loading />
