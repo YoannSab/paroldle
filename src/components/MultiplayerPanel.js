@@ -85,7 +85,7 @@ const PlayerButtons = memo(({ player, handleOnClick, t }) => {
           (gameMode === otherPlayersInfo[player]?.gameMode &&
             index === otherPlayersInfo[player]?.song?.index)
           ? ""
-          : t("multiplayer.goToModeTooltip", { mode: otherPlayersInfo[player]?.gameMode, index: otherPlayersInfo[player]?.song?.index })
+          : t("multiplayer.goToModeTooltip", { mode: remoteModeLabel(t, otherPlayersInfo[player]?.gameMode), index: otherPlayersInfo[player]?.song?.index })
       }
       fontSize={["xs", "sm"]}
       hasArrow
@@ -119,12 +119,18 @@ const BATTLE_STATE_KEYS = {
   tie: "battle.state.tie",
 };
 
-// Mode distant -> clé i18n, uniquement pour les modes qui étaient traduits
-// avant le renommage des clés (les autres s'affichaient tels quels).
+// Mode distant (valeur non fiable) -> clé i18n, pour les 4 modes du jeu.
+// Libellés courts cohérents avec les onglets de la Sidebar ; classic garde
+// sa forme minuscule historique. Valeur inconnue = affichée telle quelle.
 const REMOTE_MODE_KEYS = {
+  daily: "modes.dailyShort",
   classic: "modes.classicLower",
   NOPLP: "modes.noplpShort",
+  battle: "modes.battleShort",
 };
+
+const remoteModeLabel = (t, gameMode) =>
+  REMOTE_MODE_KEYS[gameMode] ? t(REMOTE_MODE_KEYS[gameMode]) : gameMode;
 
 const PlayerBattleStatus = memo(({ battleState, t }) => (
   <Badge
@@ -210,7 +216,7 @@ const MultiplayerPanel = memo(() => {
       const playerImage = player !== playerName ? `/characters/${imageNumber}.png` : `/characters/${selectedImage}.png`;
       const latestGuess = player !== playerName ? otherPlayersInfo[player]?.guess || "..." : guess || "...";
       const playerGameInfo = player !== playerName && otherPlayersInfo[player]?.song
-        ? `${t("multiplayer.modeLabel")}: ${REMOTE_MODE_KEYS[otherPlayersInfo[player].gameMode] ? t(REMOTE_MODE_KEYS[otherPlayersInfo[player].gameMode]) : otherPlayersInfo[player].gameMode} - ${t("multiplayer.indexLabel")}: ${otherPlayersInfo[player].song.index}`
+        ? `${t("multiplayer.modeLabel")}: ${remoteModeLabel(t, otherPlayersInfo[player].gameMode)} - ${t("multiplayer.indexLabel")}: ${otherPlayersInfo[player].song.index}`
         : "";
       const sortedPlayers = [...players].filter((p) => p === playerName ? battleState !== "not_participating" :
                                               otherPlayersInfo[p]?.battleState !== "not_participating")

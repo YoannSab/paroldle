@@ -87,6 +87,7 @@ const LyricsYear = memo(({ song, gameMode }) => {
 });
 
 const YoutubEmbed = memo(({ song, gameState, autoplay }) => {
+  const { t } = useTranslation();
   if (gameState.startsWith("guessing") || !song?.video_id) return null;
   
   return (
@@ -97,7 +98,7 @@ const YoutubEmbed = memo(({ song, gameState, autoplay }) => {
         src={`https://www.youtube.com/embed/${song.video_id}?autoplay=${autoplay ? 1 : 0}`}
         allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
         allowFullScreen
-        title="Lecture de la musique"
+        title={t("game.musicPlayback")}
       />
     </Box>
   );
