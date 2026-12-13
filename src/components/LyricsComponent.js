@@ -13,6 +13,7 @@ import LyricWords from "./LyricWords";
 import { useTranslation } from "react-i18next";
 import useColors from "../hooks/useColors";
 import { getLocalStorageItem, setLocalStorageItem } from '../hooks/useLocalStorage';
+import { useAppState, useAppDispatch, useAppActions } from '../state/AppStateContext';
 
 // Sous-composants optimisés
 const LyricsTitle = memo(({ 
@@ -142,25 +143,19 @@ const LyricsColumn = memo(({
 ));
 
 // Composant principal
-const LyricsComponent = memo(({
-  song,
-  index,
-  gameState,
-  gameMode,
-  setGameState,
-  guess,
-  setGuess,
-  showAllSong,
-  setGuessFeedback,
-  isReady,
-  setIsReady,
-  autoplay,
-  trophies,
-  setTrophies,
-  sendToBattlePlayers,
-  otherPlayersInfo,
-  battleState
-}) => {
+const LyricsComponent = memo(() => {
+  const { game, ui, multiplayer } = useAppState();
+  const dispatch = useAppDispatch();
+  const { patchGame, sendToBattlePlayers } = useAppActions();
+  const { song, index, gameState, guess, showAllSong, isReady, trophies } = game;
+  const gameMode = game.mode;
+  const autoplay = ui.autoplay;
+  const { otherPlayersInfo, battleState } = multiplayer;
+  const setGameState = useCallback((gameState) =>
+    dispatch({ type: 'GAME_STATE_CHANGED', gameState }), [dispatch]);
+  const setGuess = useCallback((guess) => patchGame({ guess }), [patchGame]);
+  const setGuessFeedback = useCallback((guessFeedback) => patchGame({ guessFeedback }), [patchGame]);
+  const setIsReady = useCallback((isReady) => patchGame({ isReady }), [patchGame]);
   const colors = useColors();
   const { t } = useTranslation();
 
@@ -423,9 +418,9 @@ const LyricsComponent = memo(({
       return;
     }
     
-    setTrophies(prev => prev - CLUE_COST_TROPHIES);
+    patchGame((prev) => ({ trophies: prev.trophies - CLUE_COST_TROPHIES }));
     setProgress({ clues: clues + CLUE_COST_COUNT });
-  }, [trophies, setTrophies, t, clues]);
+  }, [trophies, patchGame, t, clues]);
 
   // Mémoriser la structure des paroles pour éviter des recalculs coûteux
   const { _, leftColumn, rightColumn } = useMemo(() => {

@@ -15,6 +15,7 @@ import Loading from './Loading';
 import { setLocalStorageItem, getLocalStorageItem } from '../hooks/useLocalStorage';
 import { isValidPlayerName } from '../utils/validation';
 import { MultipleChoiceQuestion, ImageQuestion, WordByWordLyricsInput, IntruderQuestion, PlayerNameInput } from './dailyQuiz/questions';
+import { useAppState, useAppDispatch } from '../state/AppStateContext';
 
 /* ---------------------------------------------------------------------------
   Sous-composant DailyQuizHeader
@@ -210,12 +211,19 @@ function restoredState(saved) {
     };
 }
 
-const DailyQuiz = ({ songId, dailyScores, totalPoints, onQuizAnswer }) => {
+const DailyQuiz = () => {
+    const { daily } = useAppState();
+    const appDispatch = useAppDispatch();
+    const songId = daily.index;
+    const dailyScores = daily.scores;
+    const totalPoints = daily.totalPoints;
+    const onQuizAnswer = useCallback((points, completed) =>
+        appDispatch({ type: 'QUIZ_ANSWERED', points, completed }), [appDispatch]);
     const toast = useToast();
     const { t } = useTranslation();
     const today = useMemo(() => new Date().toISOString().split('T')[0], []);
     const localKey = `paroldle_daily_quiz_${today}`;
-    const [state, dispatch] = useReducer(quizReducer, initialQuizState, (initial) => {
+    const [state, quizDispatch] = useReducer(quizReducer, initialQuizState, (initial) => {
         const restored = restoredState(getLocalStorageItem(localKey));
         return restored ? { ...initial, ...restored } : initial;
     });
@@ -228,12 +236,12 @@ const DailyQuiz = ({ songId, dailyScores, totalPoints, onQuizAnswer }) => {
         let cancelled = false;
         generateQuiz(songId)
             .then(({ quiz: generated }) => {
-                if (!cancelled) dispatch({ type: 'GENERATED', state: { quiz: generated } });
+                if (!cancelled) quizDispatch({ type: 'GENERATED', state: { quiz: generated } });
             })
             .catch((error) => {
                 if (cancelled) return;
                 console.error("Erreur lors de la génération du quiz", error);
-                dispatch({ type: 'LOAD_FAILED' });
+                quizDispatch({ type: 'LOAD_FAILED' });
             });
         return () => { cancelled = true; };
     }, [songId, quiz]);
@@ -251,16 +259,16 @@ const DailyQuiz = ({ songId, dailyScores, totalPoints, onQuizAnswer }) => {
 
     const handleAnswer = useCallback((questionIndex, answer, points, status) => {
         const isLast = quiz && questionIndex >= quiz.questions.length - 1;
-        dispatch({ type: 'ANSWERED', questionIndex, answer, status });
+        quizDispatch({ type: 'ANSWERED', questionIndex, answer, status });
         onQuizAnswer(points, Boolean(isLast && status !== 0));
         if (status === 0) return;
         if (!isLast) {
-            setTimeout(() => dispatch({ type: 'QUESTION_SELECTED', index: questionIndex + 1 }), 1500);
+            setTimeout(() => quizDispatch({ type: 'QUESTION_SELECTED', index: questionIndex + 1 }), 1500);
         } else {
             toast({ title: t("Quiz finished!"), status: "success", duration: 2000 });
             setTimeout(() => {
-                dispatch({ type: 'CONFETTI', show: true });
-                setTimeout(() => dispatch({ type: 'CONFETTI', show: false }), 10000);
+                quizDispatch({ type: 'CONFETTI', show: true });
+                setTimeout(() => quizDispatch({ type: 'CONFETTI', show: false }), 10000);
             }, 2000);
         }
     }, [quiz, onQuizAnswer, toast, t]);
@@ -286,7 +294,7 @@ const DailyQuiz = ({ songId, dailyScores, totalPoints, onQuizAnswer }) => {
                 return;
             }
             toast({ title: t("Score saved!"), status: "success", duration: 2000 });
-            dispatch({ type: 'SAVED' });
+            quizDispatch({ type: 'SAVED' });
         }).catch((error) => {
             console.error("Error saving score:", error);
             toast({ title: t("Error saving score"), status: "error", duration: 2000 });
@@ -310,12 +318,12 @@ const DailyQuiz = ({ songId, dailyScores, totalPoints, onQuizAnswer }) => {
                     quiz={quiz} currentQuestion={currentQuestion}
                     lastUnlockedQuestion={lastUnlockedQuestion} answers={answers}
                     handleAnswer={handleAnswer}
-                    setCurrentQuestion={(index) => dispatch({ type: 'QUESTION_SELECTED', index })}
+                    setCurrentQuestion={(index) => quizDispatch({ type: 'QUESTION_SELECTED', index })}
                     completedQuestions={completedQuestions}
                 />
                 <DailyQuizFooter
                     quizEnded={quizEnded} totalPoints={totalPoints} playerName={playerName}
-                    setPlayerName={(name) => dispatch({ type: 'PLAYER_NAME_CHANGED', playerName: name })}
+                    setPlayerName={(name) => quizDispatch({ type: 'PLAYER_NAME_CHANGED', playerName: name })}
                     quizSaved={quizSaved} saveDailyScore={saveScore}
                 />
             </Box>

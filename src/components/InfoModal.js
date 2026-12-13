@@ -9,6 +9,7 @@ import { FaMoon, FaSun, FaTrophy } from "react-icons/fa";
 import { useTranslation } from "react-i18next";
 import useColors from "../hooks/useColors";
 import { setLocalStorageItem } from "../hooks/useLocalStorage";
+import { useAppState, useAppActions } from "../state/AppStateContext";
 
 // Sous-composants mémorisés pour éviter les re-renders inutiles
 const GameModeDescription = memo(({ title, icon, description, colors, padding, spacing, textSize }) => (
@@ -24,8 +25,6 @@ const GameModeDescription = memo(({ title, icon, description, colors, padding, s
 
 const SettingsControls = memo(({ 
   t, 
-  autoplay, 
-  setAutoplay, 
   colorMode, 
   toggleColorMode, 
   i18n, 
@@ -33,7 +32,11 @@ const SettingsControls = memo(({
   spacing, 
   textSize, 
   buttonSize 
-}) => (
+}) => {
+  const { ui: { autoplay } } = useAppState();
+  const { patchUi } = useAppActions();
+  const setAutoplay = (autoplay) => patchUi({ autoplay });
+  return (
   <VStack spacing={spacing} align="center">
     <HStack spacing={spacing}>
       <Text fontSize={textSize} fontWeight="medium">🎧 {t("Autoplay")}</Text>
@@ -65,10 +68,15 @@ const SettingsControls = memo(({
       </Button>
     </HStack>
   </VStack>
-));
+  );
+});
 
 // Composant principal
-const ParoldleModal = memo(({ isOpen, onClose, autoplay, setAutoplay }) => {
+const ParoldleModal = memo(() => {
+  const { ui } = useAppState();
+  const { patchUi } = useAppActions();
+  const isOpen = ui.showInfoModal;
+  const onClose = () => patchUi({ showInfoModal: false });
   const { colorMode, toggleColorMode } = useColorMode();
   const colors = useColors();
   const { t, i18n } = useTranslation();
@@ -100,8 +108,6 @@ const ParoldleModal = memo(({ isOpen, onClose, autoplay, setAutoplay }) => {
   // Mémoriser les props pour les contrôles de paramètres
   const settingsProps = useMemo(() => ({
     t,
-    autoplay, 
-    setAutoplay,
     colorMode,
     toggleColorMode,
     i18n,
@@ -109,7 +115,7 @@ const ParoldleModal = memo(({ isOpen, onClose, autoplay, setAutoplay }) => {
     spacing,
     textSize,
     buttonSize
-  }), [t, autoplay, setAutoplay, colorMode, toggleColorMode, i18n, handleSwitchLanguage, spacing, textSize, buttonSize]);
+  }), [t, colorMode, toggleColorMode, i18n, handleSwitchLanguage, spacing, textSize, buttonSize]);
 
   // Mémoriser le contenu enrichi des descriptions
   const dailyDescription = useMemo(() => (

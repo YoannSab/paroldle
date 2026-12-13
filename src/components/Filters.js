@@ -12,6 +12,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import useColors from '../hooks/useColors';
 import { styleEmojis } from '../constants';
+import { useAppState } from '../state/AppStateContext';
 
 // Composants optimisés pour éviter les re-renders
 const LanguageFilter = memo(({ availableLanguages, selectedLanguages, setSelectedLanguages, stackDirection, t }) => (
@@ -120,7 +121,6 @@ const StatusFilter = memo(({
 
 // Composant principal
 const Filters = memo(({
-  gameMode,
   availableLanguages,
   availableDecades,
   availableStyles,
@@ -135,6 +135,7 @@ const Filters = memo(({
   selectedStatuses,
   setSelectedStatuses,
 }) => {
+  const { game: { mode: gameMode } } = useAppState();
   const colors = useColors();
   const { t } = useTranslation();
   // Utiliser directement les arrays pour les breakpoints plutôt que des objets

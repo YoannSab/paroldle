@@ -5,8 +5,14 @@ import {
 } from '@chakra-ui/react';
 import { FaBalanceScale } from 'react-icons/fa';
 import { useTranslation } from 'react-i18next';
+import { useAppState, useAppActions } from '../state/AppStateContext';
 
-const TieRequestDialog = ({ isOpen, onClose, onAccept }) => {
+const TieRequestDialog = () => {
+    const { multiplayer } = useAppState();
+    const { patchMultiplayer } = useAppActions();
+    const isOpen = multiplayer.tieRequestOpen;
+    const onClose = () => patchMultiplayer({ tieRequestOpen: false });
+    const onAccept = () => patchMultiplayer({ wantsTie: true, tieRequestOpen: false });
     const { t } = useTranslation();
     const refuseRef = useRef(null);
 

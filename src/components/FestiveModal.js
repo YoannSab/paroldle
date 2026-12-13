@@ -6,8 +6,14 @@ import {
 import { FaMedal, FaMusic, FaFire, FaSadTear, FaTimesCircle, FaBalanceScale } from 'react-icons/fa';
 import Confetti from 'react-confetti';
 import { useTranslation } from 'react-i18next';
+import { useAppState, useAppActions } from '../state/AppStateContext';
 
-const FestiveModal = memo(({ isOpen, onClose, state }) => {
+const FestiveModal = memo(() => {
+    const { game, ui } = useAppState();
+    const { patchUi } = useAppActions();
+    const isOpen = ui.showVictory;
+    const onClose = () => patchUi({ showVictory: false });
+    const state = game.gameState;
 
     const { t } = useTranslation();
     

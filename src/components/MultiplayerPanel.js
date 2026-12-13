@@ -15,6 +15,7 @@ import {
 import { FaMusic, FaUpload, FaTrophy, FaSkull, FaBalanceScale } from 'react-icons/fa';
 import useColors from '../hooks/useColors';
 import { useTranslation } from 'react-i18next';
+import { useAppState, useAppActions } from '../state/AppStateContext';
 
 // Sous-composants mémorisés pour optimiser les performances
 const PlayerStats = memo(({ victories, defeats, ties, iconSize }) => (
@@ -59,7 +60,13 @@ const PlayerAvatar = memo(({ player, playerGameInfo, playerImage, status }) => (
   </HStack>
 ));
 
-const PlayerButtons = memo(({ player, gameMode, index, otherPlayersInfo, handleOnClick, sendGuessListCallback, t }) => (
+const PlayerButtons = memo(({ player, handleOnClick, t }) => {
+  const { game, multiplayer } = useAppState();
+  const { sendGuessList } = useAppActions();
+  const gameMode = game.mode;
+  const index = game.index;
+  const { otherPlayersInfo } = multiplayer;
+  return (
   <HStack spacing={[1, 1.5, 2]}>
     <Tooltip label={t("Send guess list")} fontSize={["xs", "sm"]} hasArrow>
       <IconButton
@@ -69,7 +76,7 @@ const PlayerButtons = memo(({ player, gameMode, index, otherPlayersInfo, handleO
         colorScheme="blue"
         size={["xs", "sm"]}
         _hover={{ transform: "scale(1.1)" }}
-        onClick={() => sendGuessListCallback(player)}
+        onClick={() => sendGuessList(player)}
       />
     </Tooltip>
     <Tooltip
@@ -98,7 +105,8 @@ const PlayerButtons = memo(({ player, gameMode, index, otherPlayersInfo, handleO
       />
     </Tooltip>
   </HStack>
-));
+  );
+});
 
 const PlayerBattleStatus = memo(({ battleState, t }) => (
   <Badge
@@ -120,21 +128,14 @@ const PlayerBattleStatus = memo(({ battleState, t }) => (
 ));
 
 // Composant principal
-const MultiplayerPanel = memo(({
-  players,
-  playerName,
-  otherPlayersInfo,
-  sendGuessListCallback,
-  gameMode,
-  setGameMode,
-  setIndex,
-  index,
-  guess,
-  battleState,
-  foundSongs,
-  roomId,
-  selectedImage
-}) => {
+const MultiplayerPanel = memo(() => {
+  const { game, multiplayer } = useAppState();
+  const { selectIndex, selectMode } = useAppActions();
+  const players = multiplayer.roomPlayers;
+  const { playerName, otherPlayersInfo, battleState, roomId, selectedImage } = multiplayer;
+  const gameMode = game.mode;
+  const { index, foundSongs } = game;
+  const guess = game.myGuess;
   const colors = useColors();
   const { t } = useTranslation();
 
@@ -146,9 +147,9 @@ const MultiplayerPanel = memo(({
       return;
     }
 
-    setGameMode(otherPlayersInfo[player].gameMode);
-    setIndex(otherPlayersInfo[player].song.index);
-  }, [otherPlayersInfo, gameMode, index, setGameMode, setIndex]);
+    selectMode(otherPlayersInfo[player].gameMode);
+    selectIndex(otherPlayersInfo[player].song.index);
+  }, [otherPlayersInfo, gameMode, index, selectMode, selectIndex]);
 
   // Fonction mémorisée pour obtenir les stats des matchs d'un joueur
   const getMatchResults = useCallback((player) => {
@@ -249,13 +250,9 @@ const MultiplayerPanel = memo(({
 
                 {/* Boutons d'action (pour les autres joueurs, hors Battle Mode) */}
                 {gameMode !== "battle" && player !== playerName && (
-                  <PlayerButtons 
+                  <PlayerButtons
                     player={player}
-                    gameMode={gameMode}
-                    index={index}
-                    otherPlayersInfo={otherPlayersInfo}
                     handleOnClick={handleOnClick}
-                    sendGuessListCallback={sendGuessListCallback}
                     t={t}
                   />
                 )}

@@ -5,6 +5,7 @@ import { styleEmojis } from '../constants';
 import { useTranslation } from 'react-i18next';
 import useColors from '../hooks/useColors';
 import { useBreakpointValue } from '@chakra-ui/react';
+import { useAppState, useAppActions } from '../state/AppStateContext';
 
 // Composant de titre mémorisé
 const StyleHeading = memo(({ style }) => {
@@ -17,15 +18,10 @@ const StyleHeading = memo(({ style }) => {
 });
 
 // Composant de tag de chanson mémorisé
-const SongTag = memo(({ 
-  song, 
-  index, 
-  number, 
-  foundSongs, 
-  inProgressSongs, 
-  tooltipLabel, 
-  setIndex 
-}) => {
+const SongTag = memo(({ song, number, tooltipLabel }) => {
+  const { game } = useAppState();
+  const { selectIndex } = useAppActions();
+  const { index, foundSongs, inProgressSongs } = game;
   // Déterminer le style du tag en fonction de l'état de la chanson
   const { bg, hover } = useMemo(() => {
     let bg, hover;
@@ -65,7 +61,7 @@ const SongTag = memo(({
   const handleClick = (e) => {
     e.stopPropagation();
     if (song.isAvailable) {
-      setIndex(song.index);
+      selectIndex(song.index);
     }
   };
 
@@ -125,20 +121,17 @@ const ExpandButton = memo(({ isExpanded, toggleGroup, style, colors }) => (
 ));
 
 // Groupe de chansons avec son contenu
-const SongGroup = memo(({ 
-  style, 
-  songs, 
-  currentTier, 
-  foundSongs, 
-  expandedStyles, 
-  toggleGroup, 
-  getRequirementsForSong, 
-  setIndex, 
-  index, 
-  inProgressSongs,
+const SongGroup = memo(({
+  style,
+  songs,
+  currentTier,
+  expandedStyles,
+  toggleGroup,
+  getRequirementsForSong,
   currentTierPerStyle,
   colors
 }) => {
+  const { game: { foundSongs } } = useAppState();
   const { t } = useTranslation();
   
   // Nombre d'éléments par ligne selon la taille d'écran
@@ -212,12 +205,8 @@ const SongGroup = memo(({
                 <SongTag
                   key={song.index}
                   song={song}
-                  index={index}
                   number={idx + 1}
-                  foundSongs={foundSongs}
-                  inProgressSongs={inProgressSongs}
                   tooltipLabel={tooltipLabel}
-                  setIndex={setIndex}
                 />
               );
             })}
@@ -239,16 +228,12 @@ const SongGroup = memo(({
 
 // Composant principal SongsDisplay
 const SongsDisplay = memo(({
-  index,
   groupedSongs,
   currentTierPerStyle,
-  foundSongs,
   toggleGroup,
   expandedStyles,
-  setIndex,
   getRequirementsForSong,
-  progressValue,
-  inProgressSongs
+  progressValue
 }) => {
   const colors = useColors();
   const { t } = useTranslation();
@@ -276,13 +261,9 @@ const SongsDisplay = memo(({
             style={style}
             songs={songs}
             currentTier={currentTierPerStyle[style]?.unlockedTier || 0}
-            foundSongs={foundSongs}
             expandedStyles={expandedStyles}
             toggleGroup={toggleGroup}
             getRequirementsForSong={getRequirementsForSong}
-            setIndex={setIndex}
-            index={index}
-            inProgressSongs={inProgressSongs}
             colors={colors}
             currentTierPerStyle={currentTierPerStyle}
           />

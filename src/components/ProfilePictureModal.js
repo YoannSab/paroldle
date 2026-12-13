@@ -13,8 +13,12 @@ import {
     useDisclosure,
 } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
+import { useAppState, useAppActions } from '../state/AppStateContext';
 
-const ProfilePictureModal = ({selectedImage, setSelectedImage}) => {
+const ProfilePictureModal = () => {
+    const { multiplayer: { selectedImage } } = useAppState();
+    const { patchMultiplayer } = useAppActions();
+    const setSelectedImage = (selectedImage) => patchMultiplayer({ selectedImage });
     const { isOpen, onOpen, onClose } = useDisclosure();
     const { t } = useTranslation();
 

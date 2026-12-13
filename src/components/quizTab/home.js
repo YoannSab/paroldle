@@ -6,8 +6,14 @@ import { FaMusic, FaQuestionCircle } from 'react-icons/fa';
 import { useTranslation } from 'react-i18next';
 
 import { UserStatistics } from './stats';
+import { useAppState, useAppDispatch, useAppActions } from '../../state/AppStateContext';
 // Composant pour les boutons de jeu
-const GameButtons = memo(({ hasPlayedToday, setIsReady, setDailySongOrQuiz }) => {
+const GameButtons = memo(({ hasPlayedToday }) => {
+    const dispatch = useAppDispatch();
+    const { patchGame } = useAppActions();
+    const setIsReady = useCallback((isReady) => patchGame({ isReady }), [patchGame]);
+    const setDailySongOrQuiz = useCallback((view) =>
+        dispatch({ type: 'DAILY_VIEW_CHANGED', view }), [dispatch]);
     const buttonBgSong = useColorModeValue("blue.500", "blue.600");
     const buttonBgQuiz = useColorModeValue("purple.500", "purple.600");
     const buttonHoverBgSong = useColorModeValue("blue.600", "blue.700");
@@ -72,7 +78,10 @@ const GameButtons = memo(({ hasPlayedToday, setIsReady, setDailySongOrQuiz }) =>
 });
 
 // Composant TabContent pour la page d'accueil
-export const HomeTabContent = memo(({ dailyScores, setDailySongOrQuiz, setIsReady, dailyTotalPoints, hasPlayedToday }) => {
+export const HomeTabContent = memo(({ hasPlayedToday }) => {
+    const { daily } = useAppState();
+    const dailyScores = daily.scores;
+    const dailyTotalPoints = daily.totalPoints;
     const { t } = useTranslation();
     
     return (
@@ -89,11 +98,7 @@ export const HomeTabContent = memo(({ dailyScores, setDailySongOrQuiz, setIsRead
                 </Badge>
             </Heading>
 
-            <GameButtons
-                hasPlayedToday={hasPlayedToday}
-                setIsReady={setIsReady}
-                setDailySongOrQuiz={setDailySongOrQuiz}
-            />
+            <GameButtons hasPlayedToday={hasPlayedToday} />
 
             <Heading 
                 as="h3" 
