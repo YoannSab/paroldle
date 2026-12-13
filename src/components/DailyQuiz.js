@@ -17,6 +17,20 @@ import { isValidPlayerName } from '../utils/validation';
 import { MultipleChoiceQuestion, ImageQuestion, WordByWordLyricsInput, IntruderQuestion, PlayerNameInput } from './dailyQuiz/questions';
 import { useAppState, useAppDispatch } from '../state/AppStateContext';
 
+// Quiz sauvegardés avant le renommage des clés i18n : leur question est encore
+// la phrase anglaise. On la retraduit vers la clé sémantique actuelle.
+const LEGACY_QUESTION_KEYS = {
+    "What is the release year of this song?": "quiz.questions.releaseYear",
+    "What is the album of this song?": "quiz.questions.album",
+    "What is the birth year of the artist?": "quiz.questions.birthYear",
+    "What is the death year of the artist?": "quiz.questions.deathYear",
+    "What is the formation year of the band?": "quiz.questions.formationYear",
+    "What is the disbandment year of the band?": "quiz.questions.disbandmentYear",
+    "Which country is this artist from?": "quiz.questions.country",
+    "What are the most popular songs of this artist?": "quiz.questions.popularSongs",
+    "Find the two intruder songs": "quiz.questions.intruders",
+};
+
 /* ---------------------------------------------------------------------------
   Sous-composant DailyQuizHeader
   Affiche les infos du quiz : titre, artiste, score et barre de progression
@@ -53,7 +67,7 @@ const DailyQuizQuestions = memo(
                                 <Tag colorScheme="blue" mr={2}>
                                     Question {i + 1}
                                 </Tag>
-                                {t(q.question)}
+                                {t(LEGACY_QUESTION_KEYS[q.question] || q.question)}
                             </Box>
                             {completedQuestions[i] ? (
                                 completedQuestions[i] === -1 ? (
@@ -126,14 +140,14 @@ const DailyQuizFooter = memo(
                         borderRadius="lg"
                         py={[4, 6]}
                     >
-                        <AlertTitle fontSize={["md", "lg", "xl"]}>{t("Quiz finished!")}</AlertTitle>
+                        <AlertTitle fontSize={["md", "lg", "xl"]}>{t("quiz.finished.title")}</AlertTitle>
                         <AlertDescription fontSize={["sm", "md", "lg"]} fontWeight="medium">
-                            🎉 {t("You scored")}{" "}
+                            🎉 {t("quiz.finished.youScored")}{" "}
                             <Badge colorScheme="green" fontSize={["sm", "md", "lg"]} transform="translateY(-2px)">
-                                {totalPoints} {t("points!")}
+                                {totalPoints} {t("quiz.finished.pointsExclaim")}
                             </Badge>
                             <br />
-                            {t("Compare your score with other players!")}
+                            {t("quiz.finished.compareScore")}
                         </AlertDescription>
                     </Alert>
                     <Flex direction="row" justify="center" align="center" gap={4}>
@@ -147,7 +161,7 @@ const DailyQuizFooter = memo(
                             isDisabled={quizSaved}
                             fontSize={['xs', 'sm', 'md']}
                         >
-                            {t("Save")}
+                            {t("common.save")}
                         </Button>
                     </Flex>
                 </VStack>
@@ -265,7 +279,7 @@ const DailyQuiz = () => {
         if (!isLast) {
             setTimeout(() => quizDispatch({ type: 'QUESTION_SELECTED', index: questionIndex + 1 }), 1500);
         } else {
-            toast({ title: t("Quiz finished!"), status: "success", duration: 2000 });
+            toast({ title: t("quiz.finished.title"), status: "success", duration: 2000 });
             setTimeout(() => {
                 quizDispatch({ type: 'CONFETTI', show: true });
                 setTimeout(() => quizDispatch({ type: 'CONFETTI', show: false }), 10000);
@@ -276,11 +290,11 @@ const DailyQuiz = () => {
     const saveScore = useCallback(() => {
         const name = playerName.trim();
         if (!name) {
-            toast({ title: t("Please enter a name"), status: "warning", duration: 2000 });
+            toast({ title: t("quiz.errors.enterName"), status: "warning", duration: 2000 });
             return;
         }
         if (!isValidPlayerName(name)) {
-            toast({ title: t("Invalid player name"), status: "warning", duration: 2000 });
+            toast({ title: t("multiplayer.errors.invalidPlayerName"), status: "warning", duration: 2000 });
             return;
         }
         const scoreData = dailyScores?.[today] || { quiz: { score: totalPoints } };
@@ -290,21 +304,21 @@ const DailyQuiz = () => {
             return scoreData;
         }).then(({ committed }) => {
             if (!committed) {
-                toast({ title: t("The name is already in use"), status: "warning", duration: 2000 });
+                toast({ title: t("quiz.errors.nameInUse"), status: "warning", duration: 2000 });
                 return;
             }
-            toast({ title: t("Score saved!"), status: "success", duration: 2000 });
+            toast({ title: t("quiz.scoreSaved"), status: "success", duration: 2000 });
             quizDispatch({ type: 'SAVED' });
         }).catch((error) => {
             console.error("Error saving score:", error);
-            toast({ title: t("Error saving score"), status: "error", duration: 2000 });
+            toast({ title: t("quiz.errors.saveScore"), status: "error", duration: 2000 });
         });
     }, [playerName, dailyScores, today, totalPoints, toast, t]);
 
     if (!quiz && loadError) return (
         <Box minH={400} textAlign="center" p={6}>
-            <Alert status="error" borderRadius="md" mb={4}>{t("Could not load the quiz")}</Alert>
-            <Button colorScheme="blue" onClick={() => window.location.reload()}>{t("Retry")}</Button>
+            <Alert status="error" borderRadius="md" mb={4}>{t("quiz.errors.couldNotLoad")}</Alert>
+            <Button colorScheme="blue" onClick={() => window.location.reload()}>{t("common.retry")}</Button>
         </Box>
     );
     if (!quiz) return <Box minH={400}><Loading /></Box>;

@@ -414,7 +414,7 @@ const LyricsComponent = memo(() => {
   // Fonction pour acheter des indices
   const handleBuyClues = useCallback(() => {
     if (trophies < CLUE_COST_TROPHIES) {
-      alert(t("Not enough trophies to buy clues."));
+      alert(t("game.clue.notEnoughTrophies"));
       return;
     }
     
@@ -483,9 +483,9 @@ const LyricsComponent = memo(() => {
     return (
       <Box minHeight={300}>
         {gameMode === "battle" ? (
-          <Text>{t("Ready up to start the battle")}...</Text>
+          <Text>{t("game.readyUp")}...</Text>
         ) : (
-          <Text>{t("Choose a song to start playing")}...</Text>
+          <Text>{t("game.chooseSong")}...</Text>
         )}
       </Box>
     );
@@ -514,7 +514,7 @@ const LyricsComponent = memo(() => {
           fontSize={["xs", "md"]}
         >
           <Text fontWeight="bold" fontSize={["xs", "md"]}>
-            {t("Syntactic")}
+            {t("game.clue.syntactic")}
           </Text>
           <Box display="flex" alignItems="center">
             <Box
@@ -540,7 +540,7 @@ const LyricsComponent = memo(() => {
             />
           </Box>
           <Text fontWeight="bold" fontSize={["xs", "md"]}>
-            {t("Semantic")}
+            {t("game.clue.semantic")}
           </Text>
         </Flex>
       </Box>
@@ -566,7 +566,7 @@ const LyricsComponent = memo(() => {
               variant="outline"
               size={["xs", "md"]}
               colorScheme="teal"
-              aria-label={t("Get a clue")}
+              aria-label={t("game.clue.get")}
               isDisabled={clues <= 0}
             />
             <Box
@@ -596,7 +596,7 @@ const LyricsComponent = memo(() => {
               variant="solid"
               fontSize={["2xs", "xs", "sm"]}
             >
-              {t("Buy")}{" "} {N_CLUE_BUY} 💡{" "}{CLUE_COST_TROPHIES}🏆
+              {t("game.clue.buy")}{" "} {N_CLUE_BUY} 💡{" "}{CLUE_COST_TROPHIES}🏆
             </Button>
           )}
         </Flex>

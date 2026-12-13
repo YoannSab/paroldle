@@ -68,9 +68,9 @@ const PlayerButtons = memo(({ player, handleOnClick, t }) => {
   const { otherPlayersInfo } = multiplayer;
   return (
   <HStack spacing={[1, 1.5, 2]}>
-    <Tooltip label={t("Send guess list")} fontSize={["xs", "sm"]} hasArrow>
+    <Tooltip label={t("multiplayer.sendGuessList")} fontSize={["xs", "sm"]} hasArrow>
       <IconButton
-        aria-label={t("Send guess list")}
+        aria-label={t("multiplayer.sendGuessList")}
         icon={<FaUpload />}
         variant="ghost"
         colorScheme="blue"
@@ -84,14 +84,14 @@ const PlayerButtons = memo(({ player, handleOnClick, t }) => {
         !otherPlayersInfo[player]?.song ||
           (gameMode === otherPlayersInfo[player]?.gameMode &&
             index === otherPlayersInfo[player]?.song?.index)
-          ? t("")
-          : `${t("Go to mode:")} ${otherPlayersInfo[player]?.gameMode} -> ${t("Index:")} ${otherPlayersInfo[player]?.song?.index}`
+          ? ""
+          : t("multiplayer.goToModeTooltip", { mode: otherPlayersInfo[player]?.gameMode, index: otherPlayersInfo[player]?.song?.index })
       }
       fontSize={["xs", "sm"]}
       hasArrow
     >
       <IconButton
-        aria-label={t("Go to mode:")}
+        aria-label={t("multiplayer.goToModeLabel")}
         disabled={
           !otherPlayersInfo[player]?.song ||
           (gameMode === otherPlayersInfo[player]?.gameMode &&
@@ -108,6 +108,24 @@ const PlayerButtons = memo(({ player, handleOnClick, t }) => {
   );
 });
 
+// État de combat (valeur locale ou distante) -> clé i18n ; inconnu = affiché tel quel.
+const BATTLE_STATE_KEYS = {
+  waiting: "battle.state.waiting",
+  ready: "battle.state.ready",
+  not_participating: "battle.state.notParticipating",
+  fighting: "battle.state.fighting",
+  victory: "battle.state.victory",
+  defeat: "battle.state.defeat",
+  tie: "battle.state.tie",
+};
+
+// Mode distant -> clé i18n, uniquement pour les modes qui étaient traduits
+// avant le renommage des clés (les autres s'affichaient tels quels).
+const REMOTE_MODE_KEYS = {
+  classic: "modes.classicLower",
+  NOPLP: "modes.noplpShort",
+};
+
 const PlayerBattleStatus = memo(({ battleState, t }) => (
   <Badge
     colorScheme={
@@ -123,7 +141,7 @@ const PlayerBattleStatus = memo(({ battleState, t }) => (
     py={[0.5, 0.75, 1]}
     fontSize={["2xs", "sm", "md"]}
   >
-    {t(battleState || "waiting")}
+    {BATTLE_STATE_KEYS[battleState || "waiting"] ? t(BATTLE_STATE_KEYS[battleState || "waiting"]) : battleState}
   </Badge>
 ));
 
@@ -192,14 +210,14 @@ const MultiplayerPanel = memo(() => {
       const playerImage = player !== playerName ? `/characters/${imageNumber}.png` : `/characters/${selectedImage}.png`;
       const latestGuess = player !== playerName ? otherPlayersInfo[player]?.guess || "..." : guess || "...";
       const playerGameInfo = player !== playerName && otherPlayersInfo[player]?.song
-        ? `${t("Mode")}: ${t(otherPlayersInfo[player].gameMode)} - ${t("Index")}: ${otherPlayersInfo[player].song.index}`
+        ? `${t("multiplayer.modeLabel")}: ${REMOTE_MODE_KEYS[otherPlayersInfo[player].gameMode] ? t(REMOTE_MODE_KEYS[otherPlayersInfo[player].gameMode]) : otherPlayersInfo[player].gameMode} - ${t("multiplayer.indexLabel")}: ${otherPlayersInfo[player].song.index}`
         : "";
       const sortedPlayers = [...players].filter((p) => p === playerName ? battleState !== "not_participating" :
                                               otherPlayersInfo[p]?.battleState !== "not_participating")
                                               .sort((a, b) => a.localeCompare(b));
       const isSelector = sortedPlayers[0] === player;
       let playerNameLabel = isSelector ? "👑 " : "";
-      playerNameLabel += player !== playerName ? player : player + t(" (You)");
+      playerNameLabel += player !== playerName ? player : player + t("multiplayer.youSuffix");
       const playerBattleState = player !== playerName ? otherPlayersInfo[player]?.battleState : battleState;
       const isConnected = player === playerName || otherPlayersInfo[player]?.sendFunc;
 
@@ -218,7 +236,7 @@ const MultiplayerPanel = memo(() => {
   return (
     <Box p={[3, 4, 6]} borderRadius="2xl" boxShadow="lg" bg={colors.lyricsBg} m={[2, 3, 4]}>
       <Heading fontSize={["lg", "xl", "2xl"]} fontWeight="bold" mb={[2, 3, 4]} textAlign="center">
-        🎮 {t("Room")} <Text as={"span"} color="blue.300">{(roomId || '').toUpperCase()}</Text>
+        🎮 {t("multiplayer.room")} <Text as={"span"} color="blue.300">{(roomId || '').toUpperCase()}</Text>
       </Heading>
       <Divider borderWidth={[1, 1.5, 2]} borderColor={colors.text} width="80%" mx="auto" mb={[2, 3, 4]} />
 

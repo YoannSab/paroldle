@@ -22,8 +22,10 @@ const SongsList = ({ allSongs, foundSongs, playerName }) => {
         <List spacing={3} overflow={'auto'} maxH={'400px'}>
             {Object.keys(foundSongs).map((song, i) => {
                 const label = foundSongs[song] ?
-                    ((foundSongs[song].status === "victory" ? t("Victory") : foundSongs[song].status === "defeat" ? t("Defeat") : t("Tie"))
-                        + t(" against ") + (foundSongs[song]?.players || []).filter(player => player !== playerName).join(", ")) : "";
+                    t("battle.resultAgainst", {
+                        result: foundSongs[song].status === "victory" ? t("battle.result.victory") : foundSongs[song].status === "defeat" ? t("battle.result.defeat") : t("battle.result.tie"),
+                        players: (foundSongs[song]?.players || []).filter(player => player !== playerName).join(", "),
+                    }) : "";
                 return (
                     <Tooltip
                         key={i}
@@ -219,7 +221,7 @@ const OneVsOne = ({ filteredSongs, allSongs }) => {
             {/* Battle Box */}
             <Box p={[3, 4, 6]} borderRadius="3xl" bg={colors.lyricsBg}>
                 <Heading fontSize={["lg", "xl", "2xl"]} fontWeight="bold" textAlign="center" mb={[2, 3, 4]}>
-                    ⚔️ {t("1v1 Battle")}
+                    ⚔️ {t("battle.title")}
                 </Heading>
                 <Divider borderWidth={[1, 1.5, 2]} borderColor={colors.text} width="80%" mx="auto" mb={[2, 3, 4]} />
 
@@ -229,20 +231,20 @@ const OneVsOne = ({ filteredSongs, allSongs }) => {
                     </Text>
                 ) : !isConnected ? (
                     <Text textAlign="center" fontSize={["md", "md", "lg"]} fontWeight={"bold"}>
-                        {t("You need to be connected to start a battle.")}
+                        {t("battle.needConnection")}
                     </Text>
                 ) : !combatStarted ? (
                     <VStack spacing={[3, 4, 5]}>
                         <Text textAlign="center" fontSize={["sm", "md", "lg"]} fontWeight={"bold"}>
-                            {t("The first to find the song title wins trophies.")}
+                            {t("battle.firstWins")}
                         </Text>
                         {filteredSongs.length === 0 ? (
                             <Text textAlign="center" fontSize={["sm", "md", "lg"]} fontWeight={"bold"}>
-                                {t("Uncheck some filters to get more songs!")}
+                                {t("battle.uncheckFilters")}
                             </Text>
                         ) : (
                             <Text textAlign="center" fontSize={["sm", "md", "lg"]} fontWeight={"bold"}>
-                                {t("Random choice among")} <Text as="span" color="yellow.400">{filteredSongs.length}</Text> {t("songs")}!
+                                {t("battle.randomChoiceAmong")} <Text as="span" color="yellow.400">{filteredSongs.length}</Text> {t("battle.songsCount")}!
                             </Text>
                         )}
                         <HStack spacing={[2, 3, 4]} flexWrap={["wrap", "nowrap"]}>
@@ -255,7 +257,7 @@ const OneVsOne = ({ filteredSongs, allSongs }) => {
                                 mb={[1, 0]}
                                 w={["full", "auto"]}
                             >
-                                {t("Ready to battle!")}
+                                {t("battle.ready")}
                             </Button>
                             <Button
                                 colorScheme="blue"
@@ -265,18 +267,18 @@ const OneVsOne = ({ filteredSongs, allSongs }) => {
                                 _hover={{ transform: (roomPlayers.length < 2 || battleState === "not_participating") ? "none" : "scale(1.05)" }}
                                 w={["full", "auto"]}
                             >
-                                {t("Not participating")}
+                                {t("battle.notParticipating")}
                             </Button>
                         </HStack>
                     </VStack>
                 ) : (
                     <VStack spacing={[2, 2, 3]}>
                         <Text textAlign="center" fontSize={["lg", "xl"]} fontWeight="bold" color="yellow.400">
-                            {t("Match in progress!")}
+                            {t("battle.inProgress")}
                         </Text>
                         <Flex align="center" p={[2, 2, 3]} borderRadius="md" borderWidth={[1, 1, 2]} >
                             <Icon as={FaClock} color="yellow.300" boxSize={[4, 5]} mr={2} />
-                            <Text fontSize={["md", "md", "lg"]}>{t("Time elapsed:")} {combatTimer} s</Text>
+                            <Text fontSize={["md", "md", "lg"]}>{t("battle.timeElapsed")} {combatTimer} s</Text>
                         </Flex>
                         <Button
                             colorScheme="yellow"
@@ -286,7 +288,7 @@ const OneVsOne = ({ filteredSongs, allSongs }) => {
                             leftIcon={<FaHandshake />}
                             _hover={{ transform: (battleState === "tie" || isTieButtonDisabled) ? "none" : "scale(1.05)" }}
                         >
-                            {t("Ask for a tie")}
+                            {t("battle.askTie")}
                         </Button>
                     </VStack>
                 )}
@@ -295,13 +297,13 @@ const OneVsOne = ({ filteredSongs, allSongs }) => {
             {/* Previous Fights Box */}
             <Box p={[3, 4, 6]} borderRadius="3xl" bg={colors.lyricsBg}>
                 <Heading fontSize={["lg", "xl", "2xl"]} fontWeight="bold" textAlign="center" mb={[2, 3, 4]}>
-                    🎤 {t("Previous fights")}
+                    🎤 {t("battle.previousFights")}
                 </Heading>
                 <Divider borderWidth={[1, 1.5, 2]} borderColor="gray.600" width="80%" mx="auto" mb={[2, 3, 4]} />
 
                 {Object.keys(allSongs).length === 0 || !foundSongs || Object.keys(foundSongs).length === 0 ? (
                     <Text textAlign="center" fontSize={["sm", "md", "lg"]} fontWeight={"bold"}>
-                        {t("No finished fights yet.")}
+                        {t("battle.noFinishedFights")}
                     </Text>
                 ) : (
                     <SongsList allSongs={allSongs} foundSongs={foundSongs} playerName={playerName} />

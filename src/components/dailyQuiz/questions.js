@@ -58,8 +58,8 @@ export const MultipleChoiceQuestion = memo(({ options, correctAnswer, onAnswer, 
         setTimeout(() => setState({ showFeedback: false }), 1500);
         toast({
             title: isCorrect
-                ? t("Correct answer!") + ` +${points} ` + t("points")
-                : t("Wrong answer") + ` (${t("Attempts remaining")}: ${3 - newAttempts})`,
+                ? t("quiz.feedback.correctWithPoints", { points })
+                : t("quiz.feedback.wrongWithAttempts", { count: 3 - newAttempts }),
             status: isCorrect ? 'success' : attempts >= 2 ? 'error' : 'warning',
             duration: 2000,
             isClosable: true,
@@ -135,8 +135,8 @@ export const ImageQuestion = memo(({ options, correctAnswer, onAnswer, userAnswe
         
         toast({
             title: isCorrect
-                ? t("Correct answer!") + ` +${points} ` + t("points")
-                : t("Wrong answer") + ` (${t("Attempts remaining")}: ${3 - newAttempts})`,
+                ? t("quiz.feedback.correctWithPoints", { points })
+                : t("quiz.feedback.wrongWithAttempts", { count: 3 - newAttempts }),
             status: isCorrect ? 'success' : attempts >= 2 ? 'error' : 'warning',
             duration: 2000,
         });
@@ -277,7 +277,7 @@ export const WordByWordLyricsInput = memo(({ correctAnswers, labels, onComplete,
         
         setState({ titlesState: updatedState, input: '' });
         toast({
-            title: foundAny ? t("Correct word!") : t("Wrong answer"),
+            title: foundAny ? t("quiz.feedback.correctWord") : t("quiz.feedback.wrong"),
             status: foundAny ? "success" : "error",
             duration: 1000,
         });
@@ -289,7 +289,7 @@ export const WordByWordLyricsInput = memo(({ correctAnswers, labels, onComplete,
         if (newlyFoundCount > 0 && !userAnswer?.isFinished) {
             const pointsWon = newlyFoundCount * POINTS_CONFIG.songs.perSong;
             toast({
-                title: `${labels ? t("Artist") : t("Title")} ${t('found')} ! +${pointsWon} points`,
+                title: t(labels ? "quiz.feedback.artistFound" : "quiz.feedback.titleFound", { points: pointsWon }),
                 status: "success",
                 duration: 2000,
             });
@@ -361,10 +361,10 @@ export const WordByWordLyricsInput = memo(({ correctAnswers, labels, onComplete,
                 </Flex>
                 <Flex mt={[2, 4]} align="center" justify="center" gap={2}>
                     <Input
-                        aria-label={t("Enter a word...")}
+                        aria-label={t("quiz.enterWord")}
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
-                        placeholder={useBreakpointValue({ base: t("Word..."), md: t("Enter a word...") })}
+                        placeholder={useBreakpointValue({ base: t("game.wordPlaceholderShort"), md: t("quiz.enterWord") })}
                         variant="filled"
                         size={['xs', 'sm', 'md']}
                         onKeyDown={(e) => e.key === 'Enter' && handleSubmit(e)}
@@ -377,7 +377,7 @@ export const WordByWordLyricsInput = memo(({ correctAnswers, labels, onComplete,
                         isDisabled={titlesFound.every(Boolean) || userAnswer?.isFinished}
                         onClick={handleSubmit}
                     >
-                        {t("Validate")}
+                        {t("quiz.validate")}
                     </Button>
                         
                     {!userAnswer?.isFinished && !titlesFound.every(Boolean) && (
@@ -387,7 +387,7 @@ export const WordByWordLyricsInput = memo(({ correctAnswers, labels, onComplete,
                         size={['xs', 'sm', 'md']}
                         isDisabled={titlesFound.every(Boolean) || userAnswer?.isFinished}
                         >
-                            {t("Skip")}
+                            {t("quiz.skip")}
                         </Button>
                     )}
                 </Flex>
@@ -412,7 +412,7 @@ export const IntruderQuestion = memo(({ question, onAnswer, userAnswer }) => {
         if (userAnswer) return;
         
         if (selection.length !== 2) {
-            toast({ title: t("Select 2 tracks"), status: "warning" });
+            toast({ title: t("quiz.selectTwoTracks"), status: "warning" });
             return;
         }
         
@@ -424,7 +424,7 @@ export const IntruderQuestion = memo(({ question, onAnswer, userAnswer }) => {
             const selectionPoints = Math.round(POINTS_CONFIG.intruder.selection * attemptMultiplier);
             
             toast({
-                title: t("Correct answer!") + ` +${selectionPoints} ` + t("pts"),
+                title: t("quiz.feedback.correctWithPts", { points: selectionPoints }),
                 status: "success",
                 duration: 2000
             });
@@ -436,7 +436,7 @@ export const IntruderQuestion = memo(({ question, onAnswer, userAnswer }) => {
             
             if (remainingAttempts > 0) {
                 toast({
-                    title: t("Wrong answer") + ` (${t("Attempts remaining")}: ${remainingAttempts})`,
+                    title: t("quiz.feedback.wrongWithAttempts", { count: remainingAttempts }),
                     status: "warning",
                     duration: 2000,
                 });
@@ -444,7 +444,7 @@ export const IntruderQuestion = memo(({ question, onAnswer, userAnswer }) => {
                 setState({ attempts: newAttempts, selectedTracks: selection, showFeedback: true });
             } else {
                 toast({
-                    title: t("Wrong answer"),
+                    title: t("quiz.feedback.wrong"),
                     status: "error",
                     duration: 2000
                 });
@@ -482,7 +482,7 @@ export const IntruderQuestion = memo(({ question, onAnswer, userAnswer }) => {
                                     return;
                                 }
                                 if (selectedTracks.length >= 2) {
-                                    toast({ title: t("Select 2 tracks"), status: "warning" });
+                                    toast({ title: t("quiz.selectTwoTracks"), status: "warning" });
                                     return;
                                 }
                                 const selection = [...selectedTracks, track];
@@ -517,7 +517,7 @@ export const IntruderQuestion = memo(({ question, onAnswer, userAnswer }) => {
                         size={["sm", "md"]}
                     >
                         <AlertIcon />
-                        {t("Now identify the real artists.")}
+                        {t("quiz.identifyArtists")}
                     </Alert>
 
                     <WordByWordLyricsInput
@@ -539,9 +539,9 @@ export const PlayerNameInput = memo(({ playerName, setPlayerName }) => {
 
     return (
         <Input
-            aria-label={t("Your Name")}
+            aria-label={t("quiz.yourName")}
             maxLength={30}
-            placeholder={t("Your Name")}
+            placeholder={t("quiz.yourName")}
             size={['sm', 'md', 'lg']}
             variant="filled"
             focusBorderColor="blue.500"

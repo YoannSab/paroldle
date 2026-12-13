@@ -44,7 +44,7 @@ const PodiumPosition = memo(({ position, score, place, textColor }) => {
                     </HStack>
                     <HStack spacing={1}>
                         <Icon as={FaMusic} color="blue.500" boxSize={[2, 2.5, 3]} />
-                        <Text fontWeight="semibold" fontSize={["2xs", "xs", "sm"]}>{score.score?.song?.nGuesses}{" "}{t("words")}</Text>
+                        <Text fontWeight="semibold" fontSize={["2xs", "xs", "sm"]}>{score.score?.song?.nGuesses}{" "}{t("common.words")}</Text>
                     </HStack>
                     {score.score?.song?.status?.includes('hardcore') && (
                         <Badge 
@@ -113,7 +113,7 @@ export const PodiumDisplay = memo(({ scores }) => {
     if (!scores || scores.length === 0) {
         return (
             <Center p={6}>
-                <Text color="gray.500">{t("No scores available for today.")}</Text>
+                <Text color="gray.500">{t("daily.podium.noScores")}</Text>
             </Center>
         );
     }
@@ -129,7 +129,7 @@ export const PodiumDisplay = memo(({ scores }) => {
                 letterSpacing="tight"
                 mb={[2, 3, 4]}
             >
-                🏆 {t("Daily Podium")}
+                🏆 {t("daily.podium.title")}
             </Heading>
 
             <Flex 
@@ -140,9 +140,9 @@ export const PodiumDisplay = memo(({ scores }) => {
             >
                 {positions.map((position, index) => {
                     const score = scores[position.place];
-                    const place = position.place === 0 ? "place_1" : 
-                                position.place === 1 ? "place_2" :
-                                position.place === 2 ? "place_3" : "place_other";
+                    const place = position.place === 0 ? "daily.podium.place1" :
+                                position.place === 1 ? "daily.podium.place2" :
+                                position.place === 2 ? "daily.podium.place3" : "daily.podium.placeOther";
 
                     return (
                         <PodiumPosition 
@@ -194,7 +194,7 @@ const PlayerTableItem = memo(({ player, index, oddRowBg, bgColor }) => {
                     </HStack>
                     <HStack>
                         <Icon as={FaMusic} color="blue.500" boxSize={[2.5, 3]} />
-                        <Text fontSize={["xs", "sm"]}>{score.song?.nGuesses} {t("words")}</Text>
+                        <Text fontSize={["xs", "sm"]}>{score.song?.nGuesses} {t("common.words")}</Text>
                     </HStack>
                 </HStack>
             </Flex>
@@ -216,7 +216,7 @@ export const PlayersTable = memo(({ scores }) => {
     return (
         <Box p={[2, 3, 4]} borderRadius="lg" boxShadow="md" bg={bgColor} width="100%">
             <Heading as="h4" size={["sm", "md"]} mb={[2, 3, 4]}>
-                {t('Other players')}
+                {t('daily.podium.otherPlayers')}
             </Heading>
             <List spacing={1}>
                 {otherPlayers.map((player, index) => (

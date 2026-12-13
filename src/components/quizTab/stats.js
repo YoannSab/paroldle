@@ -94,7 +94,7 @@ const StreakBanner = memo(({ streak, maxStreak }) => {
                         color="gray.500"
                         textAlign={["center", "left"]}
                     >
-                        {t("Streak (Consecutive days)")}
+                        {t("daily.statistics.streak")}
                     </Text>
                     <Flex align="center">
                         <Icon as={FaFire} color="red.500" mr={2} boxSize={[4, 5]} />
@@ -216,30 +216,30 @@ export const UserStatistics = memo(({ dailyScores }) => {
             >
                 <StatCard
                     icon={CalendarIcon}
-                    title={t("Days played")}
+                    title={t("daily.statistics.daysPlayed")}
                     value={stats.totalDays}
                     color="blue"
                 />
 
                 <StatCard
                     icon={FaChartLine}
-                    title={t("Max score")}
+                    title={t("daily.statistics.maxScore")}
                     value={stats.maxScore}
-                    helpText={t("pts")}
+                    helpText={t("common.pts")}
                     color="purple"
                 />
 
                 <StatCard
                     icon={FaQuestionCircle}
-                    title={t("Average score")}
+                    title={t("daily.statistics.averageScore")}
                     value={stats.avgScore}
-                    helpText={t("pts")}
+                    helpText={t("common.pts")}
                     color="teal"
                 />
 
                 <StatCard
                     icon={FaMusic}
-                    title={t("Average words")}
+                    title={t("daily.statistics.averageWords")}
                     value={stats.avgWords}
                     color="orange"
                 />

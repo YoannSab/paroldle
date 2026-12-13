@@ -234,7 +234,7 @@ const Sidebar = () => {
       >
         <Heading size={{ base: "md", xl: "lg" }} mb={2}>🎵 Paroldle</Heading>
         <Heading size={{ base: "sm", xl: "md" }} mb={3}>
-          {activeTab === 0 ? t("Daily") : activeTab === 1 ? t("Classic") : activeTab === 2 ? t("NOPLP") : t("Battle")}
+          {activeTab === 0 ? t("modes.dailyShort") : activeTab === 1 ? t("modes.classicShort") : activeTab === 2 ? t("modes.noplpShort") : t("modes.battleShort")}
         </Heading>
         <Divider width="80%" borderWidth="2px" mx="auto" mb={3} borderColor={colors.text} />
         <GuessListDisplay />
@@ -263,7 +263,7 @@ const Sidebar = () => {
             >
               <Flex width={ "auto" }>
                 <Tab
-                  aria-label={t("Daily")}
+                  aria-label={t("modes.dailyShort")}
                   _selected={{ bg: colors.tabsColors[0] }}
                   _hover={{ bg: colors.tabsColors[0] }}
                   color="white"
@@ -277,13 +277,13 @@ const Sidebar = () => {
                   borderWidth={2}
                 >
                   <Icon as={MdToday} mr={2} aria-hidden />
-                  <Box display={{ base: "none", sm: "block" }}>{t("Daily")}</Box>
+                  <Box display={{ base: "none", sm: "block" }}>{t("modes.dailyShort")}</Box>
                 </Tab>
               </Flex>
 
               <Flex width={"auto" }>
                 <Tab
-                  aria-label={t("Classic")}
+                  aria-label={t("modes.classicShort")}
                   _selected={{ bg: colors.tabsColors[1] }}
                   _hover={{ bg: colors.tabsColors[1] }}
                   color="white"
@@ -297,13 +297,13 @@ const Sidebar = () => {
                   borderWidth={2}
                 >
                   <Icon as={FaMusic} mr={2} />
-                  <Box display={{ base: "none", sm: "block" }}>{t("Classic")}</Box>
+                  <Box display={{ base: "none", sm: "block" }}>{t("modes.classicShort")}</Box>
                 </Tab>
               </Flex>
 
               <Flex width={"auto" }>
                 <Tab
-                  aria-label={t("NOPLP")}
+                  aria-label={t("modes.noplpShort")}
                   _selected={{ bg: colors.tabsColors[2] }}
                   _hover={{ bg: colors.tabsColors[2] }}
                   color="white"
@@ -317,13 +317,13 @@ const Sidebar = () => {
                   borderWidth={2}
                 >
                   <Icon as={PiMicrophoneStageDuotone} mr={2} />
-                  <Box display={{ base: "none", sm: "block" }} fontSize="md">{t('NOPLP')}</Box>
+                  <Box display={{ base: "none", sm: "block" }} fontSize="md">{t('modes.noplpShort')}</Box>
                 </Tab>
               </Flex>
 
               <Flex width={"auto" }>
                 <Tab
-                  aria-label={t("Battle")}
+                  aria-label={t("modes.battleShort")}
                   _selected={{ bg: colors.tabsColors[3] }}
                   _hover={{ bg: colors.tabsColors[3] }}
                   color="white"
@@ -337,7 +337,7 @@ const Sidebar = () => {
                   borderWidth={2}
                 >
                   <Icon as={GiBloodySword} mr={2} />
-                  <Box display={{ base: "none", sm: "block" }}>{t('Battle')}</Box>
+                  <Box display={{ base: "none", sm: "block" }}>{t('modes.battleShort')}</Box>
                 </Tab>
               </Flex>
             </Flex>
@@ -354,7 +354,7 @@ const Sidebar = () => {
               p={{ base: 2, xl: 4 }}
               m={{ base: 2, xl: 4 }}
             >
-              {isConnected ? t('Connected') : t('Join a room')}
+              {isConnected ? t('multiplayer.connected') : t('multiplayer.joinRoom')}
             </Button>
           </HStack>
 

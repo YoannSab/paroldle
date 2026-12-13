@@ -44,7 +44,7 @@ const GuessListDisplay = memo(() => {
         fontWeight="bold" 
         mb={2}
       >
-        {t("Previous guesses")}
+        {t("game.previousGuesses")}
       </Text>
       <Stack
         spacing={[1, 2]}

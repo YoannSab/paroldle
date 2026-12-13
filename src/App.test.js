@@ -143,10 +143,19 @@ describe('validation des identifiants Firebase', () => {
 });
 
 describe('i18n', () => {
-  test('parité des clés FR / EN', () => {
-    const frKeys = Object.keys(resources.fr.translation).sort();
-    const enKeys = Object.keys(resources.en.translation).sort();
+  // Les ressources sont imbriquées par domaine : on aplatit en clés pointées.
+  const flattenKeys = (node, prefix = '') => Object.entries(node).flatMap(([key, value]) => {
+    const path = prefix ? `${prefix}.${key}` : key;
+    return value && typeof value === 'object' ? flattenKeys(value, path) : [path];
+  });
+
+  test('parité des clés FR / EN, clés sémantiques (jamais de phrases)', () => {
+    const frKeys = flattenKeys(resources.fr.translation).sort();
+    const enKeys = flattenKeys(resources.en.translation).sort();
     expect(frKeys).toEqual(enKeys);
+    for (const key of frKeys) {
+      expect(key).toMatch(/^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)*$/);
+    }
   });
 });
 

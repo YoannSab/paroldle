@@ -40,7 +40,7 @@ const ProfilePictureModal = () => {
             <Button
                 variant="unstyled"
                 onClick={onOpen}
-                aria-label={t("Select Profile Picture")}
+                aria-label={t("modals.profilePicture.select")}
                 height="auto"
                 _hover={{ transform: 'scale(1.1)', transition: 'transform 0.2s' }}
             >
@@ -56,7 +56,7 @@ const ProfilePictureModal = () => {
             <Modal isOpen={isOpen} onClose={onClose} size={{ base: "xs", xl: "md" }}>
                 <ModalOverlay />
                 <ModalContent mx={2}>
-                    <ModalHeader fontSize={{ base: "md", xl: "xl" }}>{t("Select Profile Picture")}</ModalHeader>
+                    <ModalHeader fontSize={{ base: "md", xl: "xl" }}>{t("modals.profilePicture.select")}</ModalHeader>
                     <ModalCloseButton />
                     <ModalBody>
                         <Grid templateColumns={{ base: "repeat(4, 1fr)", sm: "repeat(4, 1fr)", xl: "repeat(5, 1fr)" }} gap={2}>
@@ -65,7 +65,7 @@ const ProfilePictureModal = () => {
                                     key={index}
                                     variant="unstyled"
                                     height="auto"
-                                    aria-label={`${t("Select Profile Picture")} ${index + 1}`}
+                                    aria-label={t("modals.profilePicture.selectNumber", { number: index + 1 })}
                                     aria-pressed={selectedImage === image}
                                     onClick={() => handleImageClick(image)}
                                     _hover={{ transform: 'scale(1.1)' }}
@@ -85,9 +85,9 @@ const ProfilePictureModal = () => {
 
                     <ModalFooter>
                         <Button colorScheme="blue" mr={3} onClick={handleSave} size={{ base: "sm", sm: "md" }}>
-                            {t("Save")}
+                            {t("common.save")}
                         </Button>
-                        <Button variant="ghost" onClick={onClose} size={{ base: "sm", sm: "md" }}>{t("Cancel")}</Button>
+                        <Button variant="ghost" onClick={onClose} size={{ base: "sm", sm: "md" }}>{t("common.cancel")}</Button>
                     </ModalFooter>
                 </ModalContent>
             </Modal>
