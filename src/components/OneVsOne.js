@@ -4,6 +4,7 @@ import { List, ListItem } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
 import useColors from '../hooks/useColors';
 import { FaClock, FaHandshake } from 'react-icons/fa';
+import { useAppState, useAppActions } from '../state/AppStateContext';
 
 
 const SongsList = ({ allSongs, foundSongs, playerName }) => {
@@ -45,25 +46,19 @@ const SongsList = ({ allSongs, foundSongs, playerName }) => {
     );
 };
 
-const OneVsOne = ({
-    filteredSongs,
-    allSongs,
-    setIndex,
-    fightIndex,
-    setFightIndex,
-    roomPlayers,
-    otherPlayersInfo,
-    isConnected,
-    playerName,
-    battleState,
-    setBattleState,
-    battleStartTime,      // timestamp (en ms) auquel le combat doit démarrer
-    setBattleStartTime,   // fonction pour mettre à jour battleStartTime
-    gameState,
-    foundSongs,
-    setWantsTie,
-    setOtherPlayersInfo,
-}) => {
+const OneVsOne = ({ filteredSongs, allSongs }) => {
+    const { game, multiplayer } = useAppState();
+    const { selectIndex, patchMultiplayer } = useAppActions();
+      const {
+        fightIndex, roomPlayers, otherPlayersInfo, isConnected,
+        playerName, battleState, battleStartTime,
+    } = multiplayer;
+    const { gameState, foundSongs } = game;
+    const setFightIndex = useCallback((fightIndex) => patchMultiplayer({ fightIndex }), [patchMultiplayer]);
+    const setBattleState = useCallback((battleState) => patchMultiplayer({ battleState }), [patchMultiplayer]);
+    const setBattleStartTime = useCallback((battleStartTime) => patchMultiplayer({ battleStartTime }), [patchMultiplayer]);
+    const setWantsTie = useCallback((wantsTie) => patchMultiplayer({ wantsTie }), [patchMultiplayer]);
+    const setOtherPlayersInfo = useCallback((otherPlayersInfo) => patchMultiplayer({ otherPlayersInfo }), [patchMultiplayer]);
     const colors = useColors();
     const { t } = useTranslation();
     // État de combat regroupé en un objet.
@@ -158,7 +153,7 @@ const OneVsOne = ({
             return () => clearTimeout(timerId);
         } else if (countdown !== null && countdown <= 0) {
             if (fightIndex !== null) {
-                setIndex(fightIndex);
+                selectIndex(fightIndex);
                 startCombat();
             }
         }

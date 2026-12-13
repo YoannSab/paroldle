@@ -30,43 +30,18 @@ import useColors from '../hooks/useColors';
 import OneVsOne from './OneVsOne';
 import QuizTab from './QuizTab';
 import { getSongsCatalog } from '../lyrics';
+import { useAppState, useAppActions } from '../state/AppStateContext';
 
 // ---------- Composant principal Sidebar ----------
-const Sidebar = ({
-  index,
-  guessList,
-  setIndex,
-  setGameMode,
-  gameMode,
-  foundSongs,
-  trophies,
-  sideBarLoading,
-  setSideBarLoading,
-  inProgressSongs,
-  isConnected,
-  roomPlayers,
-  otherPlayersInfo,
-  setOtherPlayersInfo,
-  setRtcModalOpen,
-  playerName,
-  sendGuessListCallback,
-  setIsReady,
-  battleState,
-  setBattleState,
-  guess,
-  battleStartTime,
-  setBattleStartTime,
-  setFightIndex,
-  fightIndex,
-  gameState,
-  setWantsTie,
-  roomId,
-  selectedImage,
-  dailyScores,
-  setDailySongOrQuiz,
-  dailyTotalPoints,
-  isMobile,
-}) => {
+const Sidebar = () => {
+  const { game, ui, multiplayer } = useAppState();
+  const { selectMode, patchUi, patchMultiplayer } = useAppActions();
+  const { foundSongs, trophies } = game;
+  const gameMode = game.mode;
+  const { sideBarLoading } = ui;
+  const { isConnected, roomPlayers, otherPlayersInfo, playerName, battleState } = multiplayer;
+  const setSideBarLoading = useCallback((sideBarLoading) => patchUi({ sideBarLoading }), [patchUi]);
+  const setRtcModalOpen = useCallback((rtcModalOpen) => patchMultiplayer({ rtcModalOpen }), [patchMultiplayer]);
   const colors = useColors();
   const { t } = useTranslation();
 
@@ -237,8 +212,8 @@ const Sidebar = ({
 
   const handleOnChange = useCallback((index) => {
     setSideBarLoading(true);
-    setGameMode(['daily', 'classic', 'NOPLP', 'battle'][index]);
-  }, [setSideBarLoading, setGameMode]);
+    selectMode(['daily', 'classic', 'NOPLP', 'battle'][index]);
+  }, [setSideBarLoading, selectMode]);
 
   const sortedPlayers = useMemo(() => ([...roomPlayers].filter((player) => player === playerName ? battleState !== "not_participating" :
     otherPlayersInfo[player].battleState !== "not_participating")
@@ -262,7 +237,7 @@ const Sidebar = ({
           {activeTab === 0 ? t("Daily") : activeTab === 1 ? t("Classic") : activeTab === 2 ? t("NOPLP") : t("Battle")}
         </Heading>
         <Divider width="80%" borderWidth="2px" mx="auto" mb={3} borderColor={colors.text} />
-        <GuessListDisplay guessList={guessList} />
+        <GuessListDisplay />
       </Box>
       <Box
         p={{ base: 1, xl: 2 }}
@@ -385,21 +360,7 @@ const Sidebar = ({
 
           {/* Panel Multijoueur */}
           {isConnected && (
-            <MultiplayerPanel
-              players={roomPlayers}
-              otherPlayersInfo={otherPlayersInfo}
-              playerName={playerName}
-              sendGuessListCallback={sendGuessListCallback}
-              setGameMode={setGameMode}
-              gameMode={gameMode}
-              setIndex={setIndex}
-              index={index}
-              guess={guess}
-              foundSongs={foundSongs}
-              battleState={battleState}
-              roomId={roomId}
-              selectedImage={selectedImage}
-            />
+            <MultiplayerPanel />
           )}
           {/* Contenu des onglets */}
           <TabPanels>
@@ -407,12 +368,7 @@ const Sidebar = ({
               {sideBarLoading ? (
                 <Loading />
               ) : (
-                <QuizTab
-                  dailyScores={dailyScores}
-                  setDailySongOrQuiz={setDailySongOrQuiz}
-                  setIsReady={setIsReady}
-                  dailyTotalPoints={dailyTotalPoints}
-                />
+                <QuizTab />
               )}
             </TabPanel>
 
@@ -422,16 +378,12 @@ const Sidebar = ({
               ) : (
                 <>
                   <SongsDisplay
-                    index={index}
                     groupedSongs={groupedSongs}
                     currentTierPerStyle={currentTierPerStyle}
-                    foundSongs={foundSongs}
                     toggleGroup={toggleGroup}
                     expandedStyles={expandedStyles}
-                    setIndex={setIndex}
                     getRequirementsForSong={getRequirementsForSong}
                     progressValue={progressValue}
-                    inProgressSongs={inProgressSongs}
                   />
                   <Filters
                     availableLanguages={availableLanguages}
@@ -456,13 +408,7 @@ const Sidebar = ({
               {sideBarLoading ? (
                 <Loading />
               ) : (
-                <NOPLP
-                  allSongs={allSongs}
-                  setIndex={setIndex}
-                  foundSongs={foundSongs}
-                  index={index}
-                  inProgressSongs={inProgressSongs}
-                />
+                <NOPLP allSongs={allSongs} />
               )}
             </TabPanel>
 
@@ -471,28 +417,9 @@ const Sidebar = ({
                 <Loading />
               ) : (
                 <>
-                  <OneVsOne
-                    filteredSongs={filteredFlat}
-                    allSongs={allSongs}
-                    setIndex={setIndex}
-                    playerName={playerName}
-                    roomPlayers={roomPlayers}
-                    otherPlayersInfo={otherPlayersInfo}
-                    setOtherPlayersInfo={setOtherPlayersInfo}
-                    isConnected={isConnected}
-                    battleState={battleState}
-                    setBattleState={setBattleState}
-                    battleStartTime={battleStartTime}
-                    setBattleStartTime={setBattleStartTime}
-                    setFightIndex={setFightIndex}
-                    fightIndex={fightIndex}
-                    foundSongs={foundSongs}
-                    gameState={gameState}
-                    setWantsTie={setWantsTie}
-                  />
+                  <OneVsOne filteredSongs={filteredFlat} allSongs={allSongs} />
                   {isSelector && (
                     <Filters
-                      gameMode={gameMode}
                       availableLanguages={availableLanguages}
                       availableDecades={availableDecades}
                       availableStyles={availableStyles}

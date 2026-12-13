@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { PodiumDisplay, PlayersTable } from './podium';
 import { PersonalHistory } from './history';
 import { HomeTabContent } from './home';
+import { useAppState } from '../../state/AppStateContext';
 
 // Composant TabContent pour le podium
 const PodiumTabContent = memo(({ scores }) => {
@@ -71,7 +72,8 @@ const TabMenu = memo(({ activeIndex, onChange }) => {
 
 // Composant principal avec onglets (podium/stats/historique/accueil découpés
 // dans ./quizTab/* ; seul état local : les scores Firebase du podium).
-const QuizTab = memo(({ dailyScores, setDailySongOrQuiz, setIsReady, dailyTotalPoints }) => {
+const QuizTab = memo(() => {
+    const { daily: { scores: dailyScores } } = useAppState();
     const [scores, setScores] = useState([]);
     const today = useMemo(() => new Date().toISOString().split('T')[0], []);
     const hasPlayedToday = Boolean(dailyScores[today]);
@@ -100,8 +102,7 @@ const QuizTab = memo(({ dailyScores, setDailySongOrQuiz, setIsReady, dailyTotalP
                 <TabMenu />
                 <TabPanels bg={tabBg} borderRadius="xl" boxShadow="xl" p={[2, 3, 4]}>
                     <TabPanel px={0}>
-                        <HomeTabContent dailyScores={dailyScores} setDailySongOrQuiz={setDailySongOrQuiz}
-                            setIsReady={setIsReady} dailyTotalPoints={dailyTotalPoints} hasPlayedToday={hasPlayedToday} />
+                        <HomeTabContent hasPlayedToday={hasPlayedToday} />
                     </TabPanel>
                     <TabPanel px={0}><PodiumTabContent scores={scores} /></TabPanel>
                     <TabPanel px={0}><PersonalHistory dailyScores={dailyScores} /></TabPanel>

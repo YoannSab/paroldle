@@ -2,6 +2,7 @@ import { memo, useMemo } from 'react';
 import { Box, Stack, Tag, Text } from '@chakra-ui/react';
 import useColors from '../hooks/useColors';
 import { useTranslation } from 'react-i18next';
+import { useAppState } from '../state/AppStateContext';
 
 // Composant TagItem mémorisé pour éviter les re-renders inutiles de chaque tag
 const TagItem = memo(({ word, index, totalCount, colors }) => (
@@ -17,7 +18,8 @@ const TagItem = memo(({ word, index, totalCount, colors }) => (
 ));
 
 // Composant GuessListDisplay optimisé
-const GuessListDisplay = memo(({ guessList }) => {
+const GuessListDisplay = memo(() => {
+  const { game: { guessList } } = useAppState();
   const colors = useColors();
   const { t } = useTranslation();
 

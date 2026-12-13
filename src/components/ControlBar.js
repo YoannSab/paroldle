@@ -4,28 +4,47 @@ import { FaMicrophone, FaMicrophoneSlash } from "react-icons/fa";
 import { ViewIcon, ViewOffIcon } from '@chakra-ui/icons';
 import { useTranslation } from 'react-i18next';
 import useColors from '../hooks/useColors';
+import { useAppState, useAppDispatch, useAppActions } from '../state/AppStateContext';
 
 // Memoize le ControlBar pour éviter des re-renders inutiles
-const ControlBar = memo(({
-  isListening,
-  toggleListening,
-  inputWord,
-  setInputWord,
-  handleClickEnter,
-  lastWord,
-  guessList,
-  guessFeedback,
-  gameState,
-  gameMode,
-  showAllSong,
-  handleClickShowSong,
-  handleAbandon,
-  showHardcorePrompt,
-  setShowHardcorePrompt,
-  isMobile
-}) => {
+const ControlBar = memo(({ isListening, toggleListening, isMobile }) => {
   const { t } = useTranslation();
   const colors = useColors();
+  const { game, ui } = useAppState();
+  const dispatch = useAppDispatch();
+  const { patchGame, patchUi, submitWords } = useAppActions();
+  const { lastWord, guessList, guessFeedback, gameState, showAllSong } = game;
+  const gameMode = game.mode;
+  const inputWord = ui.inputWord;
+  const setInputWord = (inputWord) => patchUi({ inputWord });
+  const setShowHardcorePrompt = (showHardcorePrompt) => patchUi({ showHardcorePrompt });
+
+  const handleClickEnter = () => {
+    const trimmed = inputWord.trim();
+    if (trimmed) {
+      // Découpage sur tout espace, ponctuation de bord retirée :
+      // « bonjour, » doit matcher « bonjour ».
+      const parts = trimmed.split(/\s+/)
+        .map((part) => part.replace(/^[^\p{L}\p{N}']+|[^\p{L}\p{N}']+$/gu, ''))
+        .filter(Boolean);
+      submitWords(parts, { mine: true, broadcast: true });
+    }
+    patchUi({ inputWord: '' });
+  };
+
+  const handleClickShowSong = () => {
+    if (!gameState.startsWith('guessing')) {
+      patchGame({ showAllSong: !showAllSong });
+    }
+  };
+
+  const handleAbandon = () => {
+    if (gameState === 'guessing_normal') {
+      dispatch({ type: 'GAME_STATE_CHANGED', gameState: 'abandonned_normal' });
+    } else if (gameState === 'guessing_hardcore') {
+      dispatch({ type: 'GAME_STATE_CHANGED', gameState: 'abandonned_hardcore' });
+    }
+  };
 
   return (
   <Box position="sticky" top={isMobile ? 10 : 0} zIndex={900} bg={colors.primary} p={isMobile ? 2 : 4}>

@@ -12,6 +12,7 @@ import {
   Stack,
 } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
+import { useAppState, useAppDispatch, useAppActions } from '../state/AppStateContext';
 
 // Composant mémorisé pour les boutons du footer
 const ModalButtons = memo(({ onConfirm, onDecline, t }) => (
@@ -40,7 +41,16 @@ const ModalButtons = memo(({ onConfirm, onDecline, t }) => (
 ));
 
 // Composant principal optimisé
-const HardcorePromptModal = memo(({ isOpen, onConfirm, onDecline }) => {
+const HardcorePromptModal = memo(() => {
+  const { ui } = useAppState();
+  const dispatch = useAppDispatch();
+  const { patchUi } = useAppActions();
+  const isOpen = ui.showHardcorePrompt;
+  const onConfirm = () => {
+    dispatch({ type: 'GAME_STATE_CHANGED', gameState: 'guessing_hardcore' });
+    patchUi({ showHardcorePrompt: false });
+  };
+  const onDecline = () => patchUi({ showHardcorePrompt: false });
   const { t } = useTranslation();
 
   return (

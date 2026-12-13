@@ -25,6 +25,7 @@ import { useTranslation } from 'react-i18next';
 import useColors from '../hooks/useColors';
 import ProfilePictureModal from './ProfilePictureModal';
 import { isValidRoomId, isValidPlayerName } from '../utils/validation';
+import { useAppState, useAppActions } from '../state/AppStateContext';
 
 // Sous-composants mémorisés pour éviter les re-renders inutiles
 const RoomList = memo(({ openRooms, colors, t }) => (
@@ -49,15 +50,13 @@ const RoomList = memo(({ openRooms, colors, t }) => (
   </Box>
 ));
 
-const ConnectionInputs = memo(({ 
-  roomInput, 
-  setRoomInput, 
-  playerNameInput, 
-  setPlayerNameInput, 
-  joinRoom, 
-  selectedImage, 
-  setSelectedImage,
-  t 
+const ConnectionInputs = memo(({
+  roomInput,
+  setRoomInput,
+  playerNameInput,
+  setPlayerNameInput,
+  joinRoom,
+  t
 }) => (
   <HStack spacing={2} align="stretch">
     <VStack spacing={2} flex={1}>
@@ -92,11 +91,13 @@ const ConnectionInputs = memo(({
         }}
       />
     </VStack>
-    <ProfilePictureModal selectedImage={selectedImage} setSelectedImage={setSelectedImage} />
+    <ProfilePictureModal />
   </HStack>
 ));
 
-const ConnectionButtons = memo(({ joinRoom, disconnect, isConnected, roomInput, playerNameInput, t }) => (
+const ConnectionButtons = memo(({ joinRoom, disconnect, roomInput, playerNameInput, t }) => {
+  const { multiplayer: { isConnected } } = useAppState();
+  return (
   <HStack spacing={2} pt={1} justifyContent="center">
     <Button 
       onClick={joinRoom} 
@@ -117,9 +118,12 @@ const ConnectionButtons = memo(({ joinRoom, disconnect, isConnected, roomInput, 
       {t("Disconnect")}
     </Button>
   </HStack>
-));
+  );
+});
 
-const PlayersList = memo(({ roomPlayers, t }) => (
+const PlayersList = memo(({ t }) => {
+  const { multiplayer: { roomPlayers } } = useAppState();
+  return (
   <Box pt={2} w="100%">
     <Text fontWeight="bold" mb={1} textAlign="center" fontSize={["sm", "md"]}>
       {t("Room players")}
@@ -142,28 +146,34 @@ const PlayersList = memo(({ roomPlayers, t }) => (
       {t("Number of players")} : {roomPlayers.length}
     </Text>
   </Box>
-));
+  );
+});
 
-const FirebaseSignalingModal = memo(({
-  isOpen,
-  onClose,
-  onConnected,
-  onDisconnected,
-  onMessage,
-  roomPlayers,
-  setRoomPlayers,
-  playerName,
-  setPlayerName,
-  setOtherPlayersInfo,
-  gameMode,
-  song,
-  isConnected,
-  setIsConnected,
-  roomId,
-  setRoomId,
-  selectedImage,
-  setSelectedImage,
-}) => {
+const FirebaseSignalingModal = memo(() => {
+  const { game, multiplayer } = useAppState();
+  const { patchMultiplayer, handleRtcMessage } = useAppActions();
+  const isOpen = multiplayer.rtcModalOpen;
+  const onClose = useCallback(() => patchMultiplayer({ rtcModalOpen: false }), [patchMultiplayer]);
+  const onConnected = useCallback((sendFn) =>
+    patchMultiplayer({ sendToPlayers: sendFn }), [patchMultiplayer]);
+  const onDisconnected = useCallback(() =>
+    patchMultiplayer({ sendToPlayers: null, otherPlayersInfo: {} }), [patchMultiplayer]);
+  const onMessage = handleRtcMessage;
+  const { playerName, isConnected, roomId, selectedImage } = multiplayer;
+  const gameMode = game.mode;
+  const song = game.song;
+  // Alias locaux stables : mêmes sémantiques que les anciens adaptateurs,
+  // mises à jour fonctionnelles résolues sur le dernier état (callbacks
+  // PeerJS/Firebase), mais sans passer par des props.
+  const setRoomPlayers = useCallback((updater) => patchMultiplayer((prev) => ({
+    roomPlayers: typeof updater === 'function' ? updater(prev.roomPlayers) : updater,
+  })), [patchMultiplayer]);
+  const setOtherPlayersInfo = useCallback((updater) => patchMultiplayer((prev) => ({
+    otherPlayersInfo: typeof updater === 'function' ? updater(prev.otherPlayersInfo) : updater,
+  })), [patchMultiplayer]);
+  const setPlayerName = useCallback((playerName) => patchMultiplayer({ playerName }), [patchMultiplayer]);
+  const setIsConnected = useCallback((isConnected) => patchMultiplayer({ isConnected }), [patchMultiplayer]);
+  const setRoomId = useCallback((roomId) => patchMultiplayer({ roomId }), [patchMultiplayer]);
   // État local regroupé ; isConnected (parent) est synchronisé dans le
   // handler de statut, plus par un effet qui surveille status.
   const [local, setLocal] = useReducer(
@@ -657,24 +667,18 @@ const FirebaseSignalingModal = memo(({
     playerNameInput,
     setPlayerNameInput,
     joinRoom,
-    selectedImage,
-    setSelectedImage,
     t
-  }), [roomInput, playerNameInput, joinRoom, selectedImage, t]);
+  }), [roomInput, playerNameInput, joinRoom, t]);
 
   const connectionButtonsProps = useMemo(() => ({
     joinRoom,
     disconnect,
-    isConnected,
     roomInput,
     playerNameInput,
     t
-  }), [joinRoom, disconnect, isConnected, roomInput, playerNameInput, t]);
+  }), [joinRoom, disconnect, roomInput, playerNameInput, t]);
 
-  const playersListProps = useMemo(() => ({
-    roomPlayers,
-    t
-  }), [roomPlayers, t]);
+  const playersListProps = useMemo(() => ({ t }), [t]);
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} size={["sm", "md"]}>
