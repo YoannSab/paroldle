@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useState, useRef } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useReducer } from "react";
 import { Box, Text, IconButton, Heading, Flex, Button, Switch } from "@chakra-ui/react";
 import { FaLightbulb } from "react-icons/fa";
 import {
@@ -69,8 +69,8 @@ const LyricsArtist = memo(({
   </Heading>
 ));
 
-const LyricsYear = memo(({ song, gameModeRef }) => {
-  if (!song || gameModeRef.current === 'daily') return null;
+const LyricsYear = memo(({ song, gameMode }) => {
+  if (!song || gameMode === 'daily') return null;
   
   return (
     <Box textAlign="center" mb={2}>
@@ -147,7 +147,6 @@ const LyricsComponent = memo(({
   index,
   gameState,
   gameMode,
-  gameModeRef,
   setGameState,
   guess,
   setGuess,
@@ -160,7 +159,7 @@ const LyricsComponent = memo(({
   setTrophies,
   sendToBattlePlayers,
   otherPlayersInfo,
-  battleStateRef
+  battleState
 }) => {
   const colors = useColors();
   const { t } = useTranslation();
@@ -170,17 +169,6 @@ const LyricsComponent = memo(({
   const lyrics = useMemo(() => (song ? stringToList(song.lyrics, song.lang) : []), [song]);
   const artist = useMemo(() => (song ? stringToList(song.author, song.lang) : []), [song]);
 
-  // Références pour éviter des re-renders inutiles
-  const titleRef = useRef(title);
-  const lyricsRef = useRef(lyrics);
-  const artistRef = useRef(artist);
-  
-  // Mettre à jour les références quand nécessaire
-  useEffect(() => {
-    titleRef.current = title;
-    lyricsRef.current = lyrics;
-    artistRef.current = artist;
-  }, [title, lyrics, artist]);
 
   // Utiliser des Sets pour une recherche d'inclusion optimisée O(1) au lieu de O(n)
   const initialFound = useMemo(() => {
@@ -198,113 +186,91 @@ const LyricsComponent = memo(({
     };
   }, [title, lyrics, artist]);
 
-  // États principaux
-  const [found, setFound] = useState({ 
-    title: new Set(), 
-    lyrics: new Set(), 
-    artist: new Set() 
-  });
-  const [partial, setPartial] = useState({ 
-    title: {}, 
-    lyrics: {}, 
-    artist: {} 
-  });
-  const [semanticPartial, setSemanticPartial] = useState({ 
-    title: {}, 
-    lyrics: {}, 
-    artist: {} 
-  });
-  const [currentFound, setCurrentFound] = useState({
-    title: new Set(),
-    lyrics: new Set(),
-    artist: new Set(),
-  });
-  const [clues, setClues] = useState(N_CLUES);
-  const [showSemanticPartial, setShowSemanticPartial] = useState(false);
+  // Progression regroupée en un objet (patch), au lieu de six useState
+  // synchronisés par quatre effets de persistance séparés.
+  const [progress, setProgress] = useReducer(
+    (state, changes) => ({ ...state, ...changes }),
+    {
+      found: { title: new Set(), lyrics: new Set(), artist: new Set() },
+      partial: { title: {}, lyrics: {}, artist: {} },
+      semanticPartial: { title: {}, lyrics: {}, artist: {} },
+      currentFound: { title: new Set(), lyrics: new Set(), artist: new Set() },
+      clues: N_CLUES,
+      showSemanticPartial: false,
+    }
+  );
+  const { found, partial, semanticPartial, currentFound, clues, showSemanticPartial } = progress;
 
-  // Chargement initial des données depuis localStorage
+  // Condition de victoire, calculée là où found change (chargement ou guess)
+  // plutôt que par un effet qui surveille found/gameState.
+  const victoryFor = useCallback((foundSets) => {
+    if (!gameState.startsWith("guessing") || !gameMode || title.length === 0) return null;
+    const allFound = (words, set) => words.every((word, i) => !isAlphanumeric(word) || set.has(i));
+    const everything = allFound(title, foundSets.title) && allFound(lyrics, foundSets.lyrics) && allFound(artist, foundSets.artist);
+    if (gameMode === "classic" || gameMode === "daily") {
+      if (gameState === "guessing_hardcore") return everything ? "victory_hardcore" : null;
+      return allFound(title, foundSets.title) ? "victory_normal" : null;
+    }
+    if (gameMode === "NOPLP") return everything ? "victory_hardcore" : null;
+    if (gameMode === "battle") return allFound(title, foundSets.title) ? "victory_normal" : null;
+    return null;
+  }, [gameState, gameMode, title, lyrics, artist]);
+
+  // Chargement initial de la progression depuis localStorage
   useEffect(() => {
-    if (!song || index === null || gameModeRef.current === "") return;
-    
+    if (!song || index === null || gameMode === "") return;
     setIsReady(false);
-
-    if (gameModeRef.current !== "battle") {
-      // Charger les données depuis localStorage
-      const storedFound = getLocalStorageItem(`paroldle_${gameModeRef.current}_found_${index}`);
-      const storedPartial = getLocalStorageItem(`paroldle_${gameModeRef.current}_partial_${index}`);
-      const storedClues = getLocalStorageItem(`paroldle_${gameModeRef.current}_clues_${index}`);
-      const storedSemanticPartial = getLocalStorageItem(`paroldle_${gameModeRef.current}_semanticPartial_${index}`);
-      
-      // Convertir les tableaux stockés en Sets pour une meilleure performance
+    const emptySections = () => ({ title: {}, lyrics: {}, artist: {} });
+    let loaded;
+    if (gameMode !== "battle") {
       const asIndexSet = (value, fallback) => new Set(
-        (Array.isArray(value) ? value : fallback).filter((i) => Number.isFinite(i))
+        (Array.isArray(value) ? value : [...fallback]).filter((i) => Number.isFinite(i))
       );
       const asSectionObject = (value) => (
         value && typeof value === 'object' && !Array.isArray(value)
           ? { title: value.title || {}, lyrics: value.lyrics || {}, artist: value.artist || {} }
-          : { title: {}, lyrics: {}, artist: {} }
+          : emptySections()
       );
-      setFound({
-        title: asIndexSet(storedFound?.title, initialFound.title),
-        lyrics: asIndexSet(storedFound?.lyrics, initialFound.lyrics),
-        artist: asIndexSet(storedFound?.artist, initialFound.artist),
-      });
-
-      setPartial(asSectionObject(storedPartial));
-      setSemanticPartial(asSectionObject(storedSemanticPartial));
-      const parsedClues = parseInt(storedClues, 10);
-      setClues(Number.isFinite(parsedClues) && parsedClues >= 0 ? parsedClues : N_CLUES);
+      const storedFound = getLocalStorageItem(`paroldle_${gameMode}_found_${index}`);
+      const parsedClues = parseInt(getLocalStorageItem(`paroldle_${gameMode}_clues_${index}`), 10);
+      loaded = {
+        found: {
+          title: asIndexSet(storedFound?.title, initialFound.title),
+          lyrics: asIndexSet(storedFound?.lyrics, initialFound.lyrics),
+          artist: asIndexSet(storedFound?.artist, initialFound.artist),
+        },
+        partial: asSectionObject(getLocalStorageItem(`paroldle_${gameMode}_partial_${index}`)),
+        semanticPartial: asSectionObject(getLocalStorageItem(`paroldle_${gameMode}_semanticPartial_${index}`)),
+        clues: Number.isFinite(parsedClues) && parsedClues >= 0 ? parsedClues : N_CLUES,
+      };
     } else {
-      // Mode battle - utiliser les valeurs initiales
-      setFound({
-        title: new Set(initialFound.title),
-        lyrics: new Set(initialFound.lyrics),
-        artist: new Set(initialFound.artist),
-      });
-      setPartial({ title: {}, lyrics: {}, artist: {} });
-      setSemanticPartial({ title: {}, lyrics: {}, artist: {} });
-      setClues(N_CLUES);
+      loaded = {
+        found: {
+          title: new Set(initialFound.title),
+          lyrics: new Set(initialFound.lyrics),
+          artist: new Set(initialFound.artist),
+        },
+        partial: emptySections(), semanticPartial: emptySections(), clues: N_CLUES,
+      };
     }
-    
-    setCurrentFound({ title: new Set(), lyrics: new Set(), artist: new Set() });
+    setProgress({ ...loaded, currentFound: { title: new Set(), lyrics: new Set(), artist: new Set() } });
     setGuessFeedback({ perfect_match: 0, partial_match: 0 });
     setIsReady(true);
+    const victory = victoryFor(loaded.found);
+    if (victory) setGameState(victory);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [song, index, gameMode]);
 
-  // Sauvegarder les mots trouvés dans localStorage
+  // Persistance unique de la progression (mêmes clés qu'avant).
   useEffect(() => {
-    if (!isReady || !song || index === null || gameModeRef.current === "" || gameModeRef.current === "battle") return;
-    
-    // Convertir les Sets en arrays pour le stockage
-    const foundArrays = {
-      title: Array.from(found.title),
-      lyrics: Array.from(found.lyrics),
-      artist: Array.from(found.artist),
-    };
-    
-    setLocalStorageItem(`paroldle_${gameModeRef.current}_found_${index}`, foundArrays);
-  }, [found]);
-
-  // Sauvegarder les correspondances partielles dans localStorage
-  useEffect(() => {
-    if (!isReady || !song || index === null || gameModeRef.current === "" || gameModeRef.current === "battle") return;
-
-    setLocalStorageItem(`paroldle_${gameModeRef.current}_partial_${index}`, partial);
-  }, [partial]);
-
-  // Sauvegarder le nombre d'indices dans localStorage
-  useEffect(() => {
-    if (!isReady || !song || index === null || gameModeRef.current === "" || gameModeRef.current === "battle") return;
-
-    setLocalStorageItem(`paroldle_${gameModeRef.current}_clues_${index}`, clues);
-  }, [clues]);
-
-  // Sauvegarder les correspondances sémantiques partielles dans localStorage
-  useEffect(() => {
-    if (!isReady || !song || index === null || gameModeRef.current === "" || gameModeRef.current === "battle") return;
-
-    setLocalStorageItem(`paroldle_${gameModeRef.current}_semanticPartial_${index}`, semanticPartial);
-  }, [semanticPartial]);
+    if (!isReady || !song || index === null || gameMode === "" || gameMode === "battle") return;
+    setLocalStorageItem(`paroldle_${gameMode}_found_${index}`, {
+      title: Array.from(found.title), lyrics: Array.from(found.lyrics), artist: Array.from(found.artist),
+    });
+    setLocalStorageItem(`paroldle_${gameMode}_partial_${index}`, partial);
+    setLocalStorageItem(`paroldle_${gameMode}_clues_${index}`, clues);
+    setLocalStorageItem(`paroldle_${gameMode}_semanticPartial_${index}`, semanticPartial);
+  }, [isReady, song, index, gameMode, found, partial, clues, semanticPartial]);
 
   // Fonction pour mettre à jour les mots trouvés dans une section
   const updateSectionFound = useCallback((wordList, currentFoundSet, currentFoundPartial, currentSemanticPartial) => {
@@ -346,9 +312,7 @@ const LyricsComponent = memo(({
     if (!guess || !song) return;
 
     const sections = { 
-      title: titleRef.current, 
-      lyrics: lyricsRef.current, 
-      artist: artistRef.current 
+      title, lyrics, artist 
     };
     
     const newResults = {};
@@ -370,7 +334,7 @@ const LyricsComponent = memo(({
     });
 
     // En mode battle, envoyer les résultats aux autres joueurs
-    if (gameModeRef.current === "battle" && battleStateRef.current === "fighting") {
+    if (gameMode === "battle" && battleState === "fighting") {
       const newExactResults = {
         title: newResults.title.newFoundIndices,
         lyrics: newResults.lyrics.newFoundIndices,
@@ -379,87 +343,34 @@ const LyricsComponent = memo(({
       sendToBattlePlayers(JSON.stringify({ foundWords: newExactResults }));
     }
 
-    // Mettre à jour les ensembles de mots trouvés (avec Sets)
-    setFound(prev => {
-      const newFound = {
-        title: new Set(prev.title),
-        lyrics: new Set(prev.lyrics),
-        artist: new Set(prev.artist),
-      };
-      
-      newResults.title.newFoundIndices.forEach(i => newFound.title.add(i));
-      newResults.lyrics.newFoundIndices.forEach(i => newFound.lyrics.add(i));
-      newResults.artist.newFoundIndices.forEach(i => newFound.artist.add(i));
-      
-      return newFound;
-    });
-
-    // Mettre à jour les correspondances partielles
-    setPartial(prev => ({
-      title: { ...prev.title, ...newResults.title.newPartial },
-      lyrics: { ...prev.lyrics, ...newResults.lyrics.newPartial },
-      artist: { ...prev.artist, ...newResults.artist.newPartial },
-    }));
-
-    // Mettre à jour les correspondances sémantiques
-    setSemanticPartial(prev => ({
-      title: { ...prev.title, ...newResults.title.newSemanticPartial },
-      lyrics: { ...prev.lyrics, ...newResults.lyrics.newSemanticPartial },
-      artist: { ...prev.artist, ...newResults.artist.newSemanticPartial },
-    }));
-
-    // Mettre à jour les mots trouvés actuellement pour le feedback visuel
-    setCurrentFound({
-      title: new Set(newResults.title.newFoundIndices),
-      lyrics: new Set(newResults.lyrics.newFoundIndices),
-      artist: new Set(newResults.artist.newFoundIndices),
-    });
-
-    // Mettre à jour le feedback pour le joueur
-    setGuessFeedback({
-      perfect_match: totalNewMatches,
-      partial_match: totalPartialMatches,
-    });
-  }, [guess]);
-
-  // Vérification de la condition de victoire selon le mode de jeu
-  useEffect(() => {
-    if (!isReady || !gameState.startsWith("guessing") || !gameModeRef.current) return;
-    // Fonction helper pour vérifier si tous les mots alphanumériques sont trouvés
-    const allWordsFound = (wordsList, foundSet) => {
-      return wordsList.every((word, i) => !isAlphanumeric(word) || foundSet.has(i));
+    const newFound = {
+      title: new Set([...found.title, ...newResults.title.newFoundIndices]),
+      lyrics: new Set([...found.lyrics, ...newResults.lyrics.newFoundIndices]),
+      artist: new Set([...found.artist, ...newResults.artist.newFoundIndices]),
     };
-    
-    if (gameModeRef.current === "classic" || gameModeRef.current === "daily") {
-      if (gameState === "guessing_hardcore") {
-        if (
-          title.length > 0 &&
-          allWordsFound(title, found.title) &&
-          allWordsFound(lyrics, found.lyrics) &&
-          allWordsFound(artist, found.artist)
-        ) {
-          setGameState("victory_hardcore");
-        }
-      } else if (gameState === "guessing_normal") {
-        if (title.length > 0 && allWordsFound(title, found.title)) {
-          setGameState("victory_normal");
-        }
-      }
-    } else if (gameModeRef.current === "NOPLP") {
-      if (
-        title.length > 0 &&
-        allWordsFound(title, found.title) &&
-        allWordsFound(lyrics, found.lyrics) &&
-        allWordsFound(artist, found.artist)
-      ) {
-        setGameState("victory_hardcore");
-      }
-    } else if (gameModeRef.current === "battle") {
-      if (title.length > 0 && allWordsFound(title, found.title)) {
-        setGameState("victory_normal");
-      }
-    }
-  }, [found, gameState, gameMode, isReady, title, lyrics, artist, setGameState]);
+    setProgress({
+      found: newFound,
+      partial: {
+        title: { ...partial.title, ...newResults.title.newPartial },
+        lyrics: { ...partial.lyrics, ...newResults.lyrics.newPartial },
+        artist: { ...partial.artist, ...newResults.artist.newPartial },
+      },
+      semanticPartial: {
+        title: { ...semanticPartial.title, ...newResults.title.newSemanticPartial },
+        lyrics: { ...semanticPartial.lyrics, ...newResults.lyrics.newSemanticPartial },
+        artist: { ...semanticPartial.artist, ...newResults.artist.newSemanticPartial },
+      },
+      currentFound: {
+        title: new Set(newResults.title.newFoundIndices),
+        lyrics: new Set(newResults.lyrics.newFoundIndices),
+        artist: new Set(newResults.artist.newFoundIndices),
+      },
+    });
+    setGuessFeedback({ perfect_match: totalNewMatches, partial_match: totalPartialMatches });
+    const victory = victoryFor(newFound);
+    if (victory) setGameState(victory);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guess]);
 
   // Statistiques et fonctions pour les indices
   const totalLyricsAlpha = useMemo(() => 
@@ -502,7 +413,7 @@ const LyricsComponent = memo(({
     const randomIndex = filteredCandidates[Math.floor(Math.random() * filteredCandidates.length)];
     
     setGuess(lyrics[randomIndex]);
-    setClues(prev => prev - 1);
+    setProgress({ clues: clues - 1 });
   }, [song, lyrics, found.lyrics, clues, title, setGuess]);
 
   // Fonction pour acheter des indices
@@ -513,8 +424,8 @@ const LyricsComponent = memo(({
     }
     
     setTrophies(prev => prev - CLUE_COST_TROPHIES);
-    setClues(prev => prev + CLUE_COST_COUNT);
-  }, [trophies, setTrophies, t]);
+    setProgress({ clues: clues + CLUE_COST_COUNT });
+  }, [trophies, setTrophies, t, clues]);
 
   // Mémoriser la structure des paroles pour éviter des recalculs coûteux
   const { _, leftColumn, rightColumn } = useMemo(() => {
@@ -576,7 +487,7 @@ const LyricsComponent = memo(({
   if (index === null) {
     return (
       <Box minHeight={300}>
-        {gameModeRef.current === "battle" ? (
+        {gameMode === "battle" ? (
           <Text>{t("Ready up to start the battle")}...</Text>
         ) : (
           <Text>{t("Choose a song to start playing")}...</Text>
@@ -621,7 +532,7 @@ const LyricsComponent = memo(({
             />
             <Switch
               isChecked={showSemanticPartial}
-              onChange={() => setShowSemanticPartial(prev => !prev)}
+              onChange={() => setProgress({ showSemanticPartial: !showSemanticPartial })}
               size={["sm", "md"]}
               sx={{
                 "span.chakra-switch__track": {
@@ -713,7 +624,7 @@ const LyricsComponent = memo(({
       </Box>
 
       {/* Année de sortie */}
-      <LyricsYear song={song} gameModeRef={gameModeRef} />
+      <LyricsYear song={song} gameMode={gameMode} />
 
       {/* Lecture YouTube */}
       <YoutubEmbed song={song} gameState={gameState} autoplay={autoplay} />
