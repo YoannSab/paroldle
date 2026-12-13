@@ -46,11 +46,11 @@ const GameButtons = memo(({ hasPlayedToday }) => {
                         boxShadow="md"
                         fontSize={["sm", "md"]}
                     >
-                        {t("Today's song")}
+                        {t("daily.todaysSong")}
                     </Button>
 
                     <Tooltip 
-                        label={!hasPlayedToday ? t("Find today's song to unlock the quiz!") : ""} 
+                        label={!hasPlayedToday ? t("daily.unlockQuizHint") : ""} 
                         hasArrow
                         placement="bottom"
                     >
@@ -68,7 +68,7 @@ const GameButtons = memo(({ hasPlayedToday }) => {
                             opacity={!hasPlayedToday ? 0.6 : 1}
                             fontSize={["sm", "md"]}
                         >
-                            {t("Today's quiz")}
+                            {t("daily.todaysQuiz")}
                         </Button>
                     </Tooltip>
                 </Flex>
@@ -87,7 +87,7 @@ export const HomeTabContent = memo(({ hasPlayedToday }) => {
     return (
         <VStack spacing={[3, 4, 6]}>
             <Heading as="h3" size={["md", "lg"]} mb={[1, 2]} textAlign="center">
-                {t("Total score: ")}
+                {t("daily.totalScore")}
                 <Badge 
                     colorScheme="blue" 
                     ml={2} 
@@ -106,7 +106,7 @@ export const HomeTabContent = memo(({ hasPlayedToday }) => {
                 mb={[1, 2]} 
                 alignSelf="flex-start"
             >
-                📊 {t("Your Statistics")}
+                📊 {t("daily.statistics.title")}
             </Heading>
 
             <UserStatistics dailyScores={dailyScores} />

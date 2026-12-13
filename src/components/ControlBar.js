@@ -55,15 +55,15 @@ const ControlBar = memo(({ isListening, toggleListening, isMobile }) => {
       bgColor={colors.pinkButtonBg}
       _hover={{ bgColor: colors.pinkButtonBgHover }}
       onClick={toggleListening}
-      aria-label={isListening ? t("Click to stop singing") : t("Click to sing the song")}
+      aria-label={isListening ? t("game.voice.stop") : t("game.voice.start")}
       aria-pressed={isListening}
       title={(window.SpeechRecognition || window.webkitSpeechRecognition)
-      ? isListening ? t("Click to stop singing") : t("Click to sing the song")
-      : t("Voice recognition not supported")}
+      ? isListening ? t("game.voice.stop") : t("game.voice.start")
+      : t("game.voice.notSupported")}
       disabled={!(window.SpeechRecognition || window.webkitSpeechRecognition)}
     />
     <Input
-      aria-label={t("Guess a word")}
+      aria-label={t("game.guessWord")}
       placeholder={lastWord}
       maxW={isMobile ? "120px" : "300px"}
       size={isMobile ? "sm" : "md"}
@@ -80,7 +80,7 @@ const ControlBar = memo(({ isListening, toggleListening, isMobile }) => {
       _hover={{ bgColor: colors.pinkButtonBgHover }}
       onClick={handleClickEnter}
     >
-      {t("Try")}
+      {t("game.try")}
     </Button>
     <Box>
       {((gameState.startsWith('guessing')) && (gameMode === "classic" || gameMode === "daily")) && (
@@ -89,14 +89,14 @@ const ControlBar = memo(({ isListening, toggleListening, isMobile }) => {
         bgColor={colors.orangeButtonBg}
         _hover={{ bgColor: colors.orangeButtonBgHover }}
         onClick={() => {
-          const confirmed = window.confirm(t("Are you sure you want to give up?"));
+          const confirmed = window.confirm(t("game.giveUpConfirm"));
           if (confirmed) {
             handleAbandon();
           }
         }}
         mt={{ base: 1, xl: 0 }}
       >
-        {t("Give up")} {gameState === "guessing_hardcore" ? " " + t("HC") : ""}
+        {t("game.giveUp")} {gameState === "guessing_hardcore" ? " " + t("game.hardcoreShort") : ""}
       </Button>
       )}
       {gameState === "victory_normal" && (gameMode === "classic" || gameMode === "daily") && (
@@ -107,7 +107,7 @@ const ControlBar = memo(({ isListening, toggleListening, isMobile }) => {
         _hover={{ bgColor: colors.blueButtonBgHover }}
         mt={isMobile ? 1 : 0}
       >
-        {t("Let's go Hardcore")}
+        {t("game.goHardcore")}
       </Button>
       )}
     </Box>
@@ -117,7 +117,7 @@ const ControlBar = memo(({ isListening, toggleListening, isMobile }) => {
         variant="ghost"
         icon={showAllSong ? <ViewOffIcon boxSize={isMobile ? 5 : 7} /> : <ViewIcon boxSize={isMobile ? 5 : 7} />}
         onClick={handleClickShowSong}
-        aria-label={showAllSong ? t("Hide the song") : t("Show the song")}
+        aria-label={showAllSong ? t("game.hideSong") : t("game.showSong")}
         aria-pressed={showAllSong}
       />
     )}

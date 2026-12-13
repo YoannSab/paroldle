@@ -14,8 +14,8 @@ const SearchBar = memo(({ query, onChange }) => {
   
   return (
     <Input
-      aria-label={t("Type to search...")}
-      placeholder={t("Type to search...")}
+      aria-label={t("songs.searchPlaceholder")}
+      placeholder={t("songs.searchPlaceholder")}
       value={query}
       onChange={onChange}
       mb={[2, 4]}
@@ -178,7 +178,7 @@ const NOPLP = memo(({ allSongs }) => {
       {/* Section de recherche */}
       <Box p={[3, 4]} borderRadius="3xl" boxShadow="md" mb={[2, 4]} bg={colors.lyricsBg}>
         <Heading size={["sm", "md"]} mb={[2, 4]} textAlign="center">
-          🎤 {t("Song search")}
+          🎤 {t("songs.searchTitle")}
         </Heading>
         <SearchBar query={searchQuery} onChange={handleSearchChange} />
         {filteredSongs.length > 0 && (
@@ -191,17 +191,17 @@ const NOPLP = memo(({ allSongs }) => {
 
       {/* Section des chansons en cours */}
       <SongsSection
-        title={`⏳ ${t("Songs in progress")}`}
+        title={`⏳ ${t("songs.inProgress")}`}
         songs={filteredInProgressSongs}
-        emptyMessage={t("No songs in progress.")}
+        emptyMessage={t("songs.noInProgress")}
         colors={colors}
       />
 
       {/* Section des chansons complétées */}
       <SongsSection
-        title={`✔️ ${t("Completed songs")}`}
+        title={`✔️ ${t("songs.completed")}`}
         songs={filteredSongsHistory}
-        emptyMessage={t("No completed songs.")}
+        emptyMessage={t("songs.noCompleted")}
         colors={colors}
       />
     </>

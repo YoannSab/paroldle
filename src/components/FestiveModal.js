@@ -36,7 +36,7 @@ const FestiveModal = memo(() => {
                         <ModalHeader textAlign="center" py={3}>
                             <Flex align="center" justify="center" wrap="wrap">
                                 <Icon as={FaFire} boxSize={iconSize} mr={2} />
-                                <Text fontSize={fontSize} fontWeight="bold">{t("Wow, champion!")}</Text>
+                                <Text fontSize={fontSize} fontWeight="bold">{t("modals.festive.hardcoreTitle")}</Text>
                                 <Icon as={FaFire} boxSize={iconSize} ml={2} />
                             </Flex>
                         </ModalHeader>
@@ -44,7 +44,7 @@ const FestiveModal = memo(() => {
                         <ModalBody>
                             <Flex direction="column" align="center" mt={2}>
                                 <Icon as={FaMusic} color="white" boxSize={bodyIconSize} mb={3} />
-                                <Text fontSize={bodyFontSize} textAlign="center" pb={4}>{t("You crushed the song in hardcore mode!")}</Text>
+                                <Text fontSize={bodyFontSize} textAlign="center" pb={4}>{t("modals.festive.hardcoreBody")}</Text>
                             </Flex>
                         </ModalBody>
                     </ModalContent>
@@ -55,7 +55,7 @@ const FestiveModal = memo(() => {
                         <ModalHeader textAlign="center" py={3}>
                             <Flex align="center" justify="center" wrap="wrap">
                                 <Icon as={FaSadTear} boxSize={iconSize} mr={2} />
-                                <Text fontSize={fontSize} fontWeight="bold">{t("Oh no...")}</Text>
+                                <Text fontSize={fontSize} fontWeight="bold">{t("modals.festive.defeatTitle")}</Text>
                                 <Icon as={FaSadTear} boxSize={iconSize} ml={2} />
                             </Flex>
                         </ModalHeader>
@@ -63,7 +63,7 @@ const FestiveModal = memo(() => {
                         <ModalBody>
                             <Flex direction="column" align="center" mt={2}>
                                 <Icon as={FaTimesCircle} color="red.400" boxSize={bodyIconSize} mb={3} />
-                                <Text fontSize={bodyFontSize} textAlign="center" pb={4}>{t("You lost this time, but don't give up!")}</Text>
+                                <Text fontSize={bodyFontSize} textAlign="center" pb={4}>{t("modals.festive.defeatBody")}</Text>
                             </Flex>
                         </ModalBody>
                     </ModalContent>
@@ -74,7 +74,7 @@ const FestiveModal = memo(() => {
                         <ModalHeader textAlign="center" py={3}>
                             <Flex align="center" justify="center" wrap="wrap">
                                 <Icon as={FaBalanceScale} boxSize={iconSize} mr={2} />
-                                <Text fontSize={fontSize} fontWeight="bold">{t("It's a tie!")}</Text>
+                                <Text fontSize={fontSize} fontWeight="bold">{t("modals.festive.tieTitle")}</Text>
                                 <Icon as={FaBalanceScale} boxSize={iconSize} ml={2} />
                             </Flex>
                         </ModalHeader>
@@ -82,7 +82,7 @@ const FestiveModal = memo(() => {
                         <ModalBody>
                             <Flex direction="column" align="center" mt={2}>
                                 <Icon as={FaMedal} color="white" boxSize={bodyIconSize} mb={3} />
-                                <Text fontSize={bodyFontSize} textAlign="center" pb={4}>{t("A well-matched battle! No winners, no losers.")}</Text>
+                                <Text fontSize={bodyFontSize} textAlign="center" pb={4}>{t("modals.festive.tieBody")}</Text>
                             </Flex>
                         </ModalBody>
                     </ModalContent>
@@ -93,14 +93,14 @@ const FestiveModal = memo(() => {
                         <ModalHeader textAlign="center" py={3}>
                             <Flex align="center" justify="center">
                                 <Icon as={FaMedal} color="yellow.400" boxSize={iconSize} mr={2} />
-                                <Text fontSize={fontSize} fontWeight="bold">{t("Well done!")}</Text>
+                                <Text fontSize={fontSize} fontWeight="bold">{t("modals.festive.victoryTitle")}</Text>
                             </Flex>
                         </ModalHeader>
                         <ModalCloseButton />
                         <ModalBody>
                             <Flex direction="column" align="center" mt={2}>
                                 <Icon as={FaMusic} color="green.400" boxSize={bodyIconSize} mb={3} />
-                                <Text fontSize={bodyFontSize} textAlign="center" pb={4}>{t("You found the song!")}</Text>
+                                <Text fontSize={bodyFontSize} textAlign="center" pb={4}>{t("modals.festive.victoryBody")}</Text>
                             </Flex>
                         </ModalBody>
                     </ModalContent>

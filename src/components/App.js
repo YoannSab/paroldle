@@ -141,7 +141,7 @@ const AppShell = () => {
         <Box mt={4}><DBManager /></Box>
         <footer>
           <Text textAlign="center" mt={4} color="white" mb={5} fontSize={isMobile ? 'xs' : 'sm'}>
-            © 2024 Paroldle. {t('Made with ❤️ for Charline')}
+            © 2024 Paroldle. {t('footer.madeWithLove')}
           </Text>
         </footer>
       </Container>

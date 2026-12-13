@@ -113,7 +113,7 @@ async function generateQuiz(songId) {
     if (Number.isFinite(releaseYear)) {
         quiz.questions.push({
             type: "year",
-            question: "What is the release year of this song?",
+            question: "quiz.questions.releaseYear",
             correctAnswer: releaseYear,
             options: getRandomYears(releaseYear, 5, rng)
         });
@@ -130,7 +130,7 @@ async function generateQuiz(songId) {
 
         quiz.questions.push({
             type: "image",
-            question: "What is the album of this song?",
+            question: "quiz.questions.album",
             correctAnswer: { image: album.image, title: album.title },
             options: albumOptions
         });
@@ -141,7 +141,7 @@ async function generateQuiz(songId) {
     if (Number.isFinite(birthYear)) {
         quiz.questions.push({
             type: "year",
-            question: artist.type === "Person" ? "What is the birth year of the artist?" : "What is the formation year of the band?",
+            question: artist.type === "Person" ? "quiz.questions.birthYear" : "quiz.questions.formationYear",
             correctAnswer: birthYear,
             options: getRandomYears(birthYear, 5, rng)
         });
@@ -151,7 +151,7 @@ async function generateQuiz(songId) {
     if (artist.death_date && Number.isFinite(deathYear)) {
         quiz.questions.push({
             type: "year",
-            question: artist.type === "Person" ? "What is the death year of the artist?" : "What is the disbandment year of the band?",
+            question: artist.type === "Person" ? "quiz.questions.deathYear" : "quiz.questions.disbandmentYear",
             correctAnswer: deathYear,
             options: getRandomYears(deathYear, 5, rng)
         });
@@ -174,7 +174,7 @@ async function generateQuiz(songId) {
         const countryOptions = shuffleArray([artist.country, ...(countries_possible_choices[artist.country] ?? ["BE", "CA", "CH", "US"])], rng)
         quiz.questions.push({
             type: "country",
-            question: "Which country is this artist from?",
+            question: "quiz.questions.country",
             correctAnswer: artist.country,
             options: countryOptions
         });
@@ -184,7 +184,7 @@ async function generateQuiz(songId) {
     if (topTracks.length > 0) {
         quiz.questions.push({
             type: "free-text",
-            question: "What are the most popular songs of this artist?",
+            question: "quiz.questions.popularSongs",
             correctAnswers: topTracks.slice(0, 5),
         });
     }
@@ -214,7 +214,7 @@ async function generateQuiz(songId) {
 
             quiz.questions.push({
                 type: "intruder",
-                question: "Find the two intruder songs",
+                question: "quiz.questions.intruders",
                 correctAnswers: intruders.map(i => ({ track: i.track, artist: i.artist })),
                 options: intruderOptions,
                 explanation: "Les intrus proviennent de : " + intruders.map(i => `${i.track} (${i.artist})`).join(" et ")

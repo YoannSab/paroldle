@@ -31,7 +31,7 @@ import { useAppState, useAppActions } from '../state/AppStateContext';
 const RoomList = memo(({ openRooms, colors, t }) => (
   <Box w="100%" p={2} bgColor={colors.filtersBg} borderRadius="md" borderWidth={2}>
     <Text fontWeight="bold" mb={1} textAlign="center" fontSize={["sm", "md"]}>
-      {t("Available Rooms")}
+      {t("multiplayer.availableRooms")}
     </Text>
     {openRooms.length > 0 ? (
       <VStack spacing={1} align="stretch">
@@ -39,13 +39,13 @@ const RoomList = memo(({ openRooms, colors, t }) => (
           <HStack key={room.roomId} justify="space-between" px={2} fontSize={["xs", "sm"]}>
             <Text fontWeight="medium">{room.roomId}</Text>
             <Badge colorScheme="green" fontSize={["xs", "sm"]}>
-              {room.playersCount} {t("players")}
+              {room.playersCount} {t("multiplayer.players")}
             </Badge>
           </HStack>
         ))}
       </VStack>
     ) : (
-      <Text textAlign="center" fontSize={["xs", "sm"]}>{t("No open rooms")}</Text>
+      <Text textAlign="center" fontSize={["xs", "sm"]}>{t("multiplayer.noOpenRooms")}</Text>
     )}
   </Box>
 ));
@@ -61,9 +61,9 @@ const ConnectionInputs = memo(({
   <HStack spacing={2} align="stretch">
     <VStack spacing={2} flex={1}>
       <Input
-        aria-label={t("Room ID")}
+        aria-label={t("multiplayer.roomId")}
         maxLength={32}
-        placeholder={t("Room ID")}
+        placeholder={t("multiplayer.roomId")}
         value={roomInput}
         onChange={(e) => setRoomInput(e.target.value)}
         variant="filled"
@@ -76,9 +76,9 @@ const ConnectionInputs = memo(({
         }}
       />
       <Input
-        aria-label={t("Your name")}
+        aria-label={t("multiplayer.yourName")}
         maxLength={30}
-        placeholder={t("Your name")}
+        placeholder={t("multiplayer.yourName")}
         value={playerNameInput}
         onChange={(e) => setPlayerNameInput(e.target.value)}
         variant="filled"
@@ -106,7 +106,7 @@ const ConnectionButtons = memo(({ joinRoom, disconnect, roomInput, playerNameInp
       isDisabled={isConnected || !roomInput || !playerNameInput}
       flex={1}
     >
-      {t("Join a room")}
+      {t("multiplayer.joinRoom")}
     </Button>
     <Button 
       onClick={disconnect} 
@@ -115,7 +115,7 @@ const ConnectionButtons = memo(({ joinRoom, disconnect, roomInput, playerNameInp
       isDisabled={!isConnected}
       flex={1}
     >
-      {t("Disconnect")}
+      {t("multiplayer.disconnect")}
     </Button>
   </HStack>
   );
@@ -126,7 +126,7 @@ const PlayersList = memo(({ t }) => {
   return (
   <Box pt={2} w="100%">
     <Text fontWeight="bold" mb={1} textAlign="center" fontSize={["sm", "md"]}>
-      {t("Room players")}
+      {t("multiplayer.roomPlayers")}
     </Text>
     <HStack justify="center" spacing={1} wrap="wrap">
       {roomPlayers.map((name) => (
@@ -143,7 +143,7 @@ const PlayersList = memo(({ t }) => {
       ))}
     </HStack>
     <Text mt={1} textAlign="center" fontSize={["sm", "md"]}>
-      {t("Number of players")} : {roomPlayers.length}
+      {t("multiplayer.numberOfPlayers")} : {roomPlayers.length}
     </Text>
   </Box>
   );
@@ -179,7 +179,7 @@ const FirebaseSignalingModal = memo(() => {
   const [local, setLocal] = useReducer(
     (state, changes) => ({ ...state, ...changes }),
     { roomInput: '', playerNameInput: '', myPeerId: null,
-      status: 'Enter a room id and a name', error: '', openRooms: [] }
+      status: 'multiplayer.status.enterRoomAndName', error: '', openRooms: [] }
   );
   const { roomInput, playerNameInput, myPeerId, status, error, openRooms } = local;
   const setRoomInput = useCallback((roomInput) => setLocal({ roomInput }), []);
@@ -187,7 +187,7 @@ const FirebaseSignalingModal = memo(() => {
   const setError = useCallback((error) => setLocal({ error }), []);
   const setStatus = useCallback((status) => {
     setLocal({ status });
-    setIsConnected(status.startsWith('Connected'));
+    setIsConnected(status === 'multiplayer.status.connectedWaiting');
   }, [setIsConnected]);
   
   const toast = useToast();
@@ -399,19 +399,19 @@ const FirebaseSignalingModal = memo(() => {
     const playerNameLocal = playerNameInput.trim();
 
     if (!roomIdLocal || !playerNameLocal) {
-      setError(t("Please enter a room id and a name"));
+      setError(t("multiplayer.errors.enterRoomAndName"));
       return;
     }
     if (!isValidRoomId(roomIdLocal)) {
-      setError(t("Invalid room id"));
+      setError(t("multiplayer.errors.invalidRoomId"));
       return;
     }
     if (!isValidPlayerName(playerNameLocal)) {
-      setError(t("Invalid player name"));
+      setError(t("multiplayer.errors.invalidPlayerName"));
       return;
     }
     if (!myPeerId) {
-      setError(t("Waiting for Peer initialization..."));
+      setError(t("multiplayer.errors.waitingPeer"));
       return;
     }
     if (joiningRef.current || presenceRef.current) return;
@@ -426,7 +426,7 @@ const FirebaseSignalingModal = memo(() => {
       const isNameTaken = Object.keys(playersData).some((name) => name === playerNameLocal) ||
         Object.values(playersData).some((player) => player && player.name === playerNameLocal);
       if (isNameTaken) {
-        setError(t("This name is already taken, please choose another one"));
+        setError(t("multiplayer.errors.nameTaken"));
         return;
       }
 
@@ -446,7 +446,7 @@ const FirebaseSignalingModal = memo(() => {
       presenceRef.current = { roomId: roomIdLocal, playerName: playerNameLocal };
       setRoomId(roomIdLocal);
       setPlayerName(playerNameLocal);
-      setStatus("Connected to a room, waiting for players...");
+      setStatus("multiplayer.status.connectedWaiting");
       setError('');
       setRoomPlayers(prev => {
         if (!prev.includes(playerNameLocal)) return [...prev, playerNameLocal];
@@ -506,8 +506,8 @@ const FirebaseSignalingModal = memo(() => {
             }
 
             toast({
-              title: t("New player detected"),
-              description: remoteName + " " + t('has joined the room'),
+              title: t("multiplayer.newPlayer"),
+              description: t("multiplayer.playerJoined", { name: remoteName }),
               status: "info",
               duration: 5000,
               isClosable: true,
@@ -575,7 +575,7 @@ const FirebaseSignalingModal = memo(() => {
     } catch (error) {
       console.error("Error joining room", error);
       presenceRef.current = null;
-      setError(t("Could not join the room"));
+      setError(t("multiplayer.errors.couldNotJoin"));
     } finally {
       joiningRef.current = false;
     }
@@ -629,7 +629,7 @@ const FirebaseSignalingModal = memo(() => {
       }
     }
 
-    setStatus("Disconnected");
+    setStatus("multiplayer.status.disconnected");
     setRoomPlayers([]);
     setPlayerName('');
     setRoomId('');
@@ -638,8 +638,8 @@ const FirebaseSignalingModal = memo(() => {
     if (onDisconnected) onDisconnected();
 
     toast({
-      title: t("Successfully Disconnected"),
-      description: t("You have been removed from the room"),
+      title: t("multiplayer.disconnectedTitle"),
+      description: t("multiplayer.removedFromRoom"),
       status: "success",
       duration: 5000,
       isClosable: true,
@@ -692,7 +692,7 @@ const FirebaseSignalingModal = memo(() => {
           borderTopRadius="2xl"
           py={2}
         >
-          {t("Multiplayer connection")}
+          {t("multiplayer.title")}
         </ModalHeader>
         <ModalCloseButton color="white" />
         <ModalBody pb={4} mt={2}>
@@ -711,7 +711,7 @@ const FirebaseSignalingModal = memo(() => {
             
             <Box pt={2} textAlign="center">
               <Text fontWeight="bold" fontSize={["sm", "md"]}>
-                {t("Status")} : {t(status)}
+                {t("multiplayer.statusLabel")} : {t(status)}
               </Text>
             </Box>
             
@@ -725,7 +725,7 @@ const FirebaseSignalingModal = memo(() => {
             colorScheme="teal" 
             size={["sm", "lg"]}
           >
-            {t("Close")}
+            {t("common.close")}
           </Button>
         </ModalFooter>
       </ModalContent>

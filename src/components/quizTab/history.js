@@ -61,7 +61,7 @@ const HistoryItem = memo(({ date, entry, index }) => {
                     >
                         <HStack spacing={1}>
                             <Icon as={FaMusic} boxSize={[2, 3]} />
-                            <Text>{entry?.song?.nGuesses}{" "}{t("words")}</Text>
+                            <Text>{entry?.song?.nGuesses}{" "}{t("common.words")}</Text>
                         </HStack>
                     </Badge>
                     <Badge 
@@ -100,7 +100,7 @@ export const PersonalHistory = memo(({ dailyScores }) => {
                 textAlign="center" 
                 color={textColor}
             >
-                📅 {t("Personal History")}
+                📅 {t("daily.history.title")}
             </Heading>
 
             {sortedEntries.length > 0 ? (
@@ -120,7 +120,7 @@ export const PersonalHistory = memo(({ dailyScores }) => {
                     textAlign="center" 
                     fontSize={["sm", "md"]}
                 >
-                    {t("No history available.")}
+                    {t("daily.history.empty")}
                 </Text>
             )}
         </Box>

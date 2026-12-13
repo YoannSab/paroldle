@@ -1,7 +1,7 @@
 import { memo, useMemo } from 'react';
 import { Box, Heading, Progress, Grid, Tag, Tooltip, Text } from '@chakra-ui/react';
 import { AddIcon, MinusIcon } from '@chakra-ui/icons';
-import { styleEmojis } from '../constants';
+import { styleEmojis, styleLabelKeys } from '../constants';
 import { useTranslation } from 'react-i18next';
 import useColors from '../hooks/useColors';
 import { useBreakpointValue } from '@chakra-ui/react';
@@ -12,7 +12,7 @@ const StyleHeading = memo(({ style }) => {
   const { t } = useTranslation();
   return (
     <Heading size={["sm", "md"]} mb={2}>
-      {t(style) + ' ' + (styleEmojis[style] || '')}
+      {(styleLabelKeys[style] ? t(styleLabelKeys[style]) : style) + ' ' + (styleEmojis[style] || '')}
     </Heading>
   );
 });
@@ -192,14 +192,14 @@ const SongGroup = memo(({
                 ? (Object.hasOwn(foundSongs, song.index)
                   ? `${song.title} - ${song.author}`
                   : '')
-                : `${t("You need")} ${missingTrophies > 0
-                  ? `${missingTrophies} ${missingTrophies > 1 ? t("trophies") : t("trophy")}`
+                : `${t("songs.unlock.youNeed")} ${missingTrophies > 0
+                  ? `${missingTrophies} ${missingTrophies > 1 ? t("songs.unlock.trophies") : t("songs.unlock.trophy")}`
                   : ''
-                }${missingTrophies > 0 && missingSongs > 0 ? ` ${t("and")}  ` : ''
+                }${missingTrophies > 0 && missingSongs > 0 ? ` ${t("songs.unlock.and")}  ` : ''
                 }${missingSongs > 0
-                  ? `${missingSongs} ${t("song")}${missingSongs > 1 ? 's' : ''} (${song.style})`
+                  ? `${missingSongs} ${t("songs.unlock.song")}${missingSongs > 1 ? 's' : ''} (${song.style})`
                   : ''
-                } ${t("to unlock")}`;
+                } ${t("songs.unlock.toUnlock")}`;
 
               return (
                 <SongTag
@@ -241,7 +241,7 @@ const SongsDisplay = memo(({
   return (
     <Box bg={colors.lyricsBg} p={[4, 4]} borderRadius="3xl" boxShadow="md">
       <Heading fontSize={["xl", "3xl"]} mb={4} textAlign="center">
-        {t("Songs")}
+        {t("songs.title")}
       </Heading>
       
       <Progress
@@ -253,7 +253,7 @@ const SongsDisplay = memo(({
       />
       
       {Object.keys(groupedSongs).length === 0 ? (
-        <Text>{t("No songs found.")}</Text>
+        <Text>{t("songs.noneFound")}</Text>
       ) : (
         Object.entries(groupedSongs).map(([style, songs]) => (
           <SongGroup

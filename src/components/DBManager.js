@@ -57,7 +57,7 @@ const DBManager = () => {
     e.target.value = '';
     if (!file) return;
     if (file.size > MAX_IMPORT_FILE_SIZE) {
-      alert(t("Error loading DB"));
+      alert(t("settings.db.loadError"));
       return;
     }
 
@@ -80,14 +80,14 @@ const DBManager = () => {
         entries.forEach(([key, value]) => {
           localStorage.setItem(key, value);
         });
-        alert(t("DB loaded successfully"));
+        alert(t("settings.db.loaded"));
         window.location.reload();
       } catch (error) {
         console.error("Error loading DB", error);
-        alert(t("Error loading DB"));
+        alert(t("settings.db.loadError"));
       }
     };
-    reader.onerror = () => alert(t("Error loading DB"));
+    reader.onerror = () => alert(t("settings.db.loadError"));
     reader.readAsText(file);
   }, [t]);
 
@@ -95,13 +95,13 @@ const DBManager = () => {
     <>
       <Flex gap={[2, 4]} direction={['column', 'row']}>
         <Button colorScheme="red" onClick={() => setIsResetOpen(true)} size={['sm', 'md']}>
-          {t("Reset DB")}
+          {t("settings.db.reset")}
         </Button>
         <Button colorScheme="blue" onClick={handleSaveDB} size={['sm', 'md']}>
-          {t("Save DB")}
+          {t("settings.db.save")}
         </Button>
         <Button colorScheme="green" onClick={handleLoadDB} size={['sm', 'md']}>
-          {t("Load DB")}
+          {t("settings.db.load")}
         </Button>
       </Flex>
       <input
@@ -110,7 +110,7 @@ const DBManager = () => {
         ref={fileInputRef}
         style={{ display: 'none' }}
         onChange={handleFileUpload}
-        aria-label={t("Load DB")}
+        aria-label={t("settings.db.load")}
       />
       <AlertDialog
         isOpen={isResetOpen}
@@ -120,17 +120,17 @@ const DBManager = () => {
         <AlertDialogOverlay>
           <AlertDialogContent>
             <AlertDialogHeader fontSize="lg" fontWeight="bold">
-              {t("Reset DB")}
+              {t("settings.db.reset")}
             </AlertDialogHeader>
             <AlertDialogBody>
-              {t("Are you sure you want to reset DB?")}
+              {t("settings.db.resetConfirm")}
             </AlertDialogBody>
             <AlertDialogFooter>
               <Button ref={cancelRef} onClick={() => setIsResetOpen(false)}>
-                {t("Cancel")}
+                {t("common.cancel")}
               </Button>
               <Button colorScheme="red" onClick={resetDB} ml={3}>
-                {t("Reset DB")}
+                {t("settings.db.reset")}
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>

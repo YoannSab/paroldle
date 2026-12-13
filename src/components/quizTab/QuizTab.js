@@ -41,7 +41,7 @@ const TabMenu = memo(({ activeIndex, onChange }) => {
             >
                 <HStack spacing={[1, 2]}>
                     <Icon as={FaHome} boxSize={[3, 3.5, 4]} />
-                    <Text display={["none", "none", "block"]}>{t("Home")}</Text>
+                    <Text display={["none", "none", "block"]}>{t("daily.tabs.home")}</Text>
                 </HStack>
             </Tab>
             <Tab
@@ -63,7 +63,7 @@ const TabMenu = memo(({ activeIndex, onChange }) => {
             >
                 <HStack spacing={[1, 2]}>
                     <Icon as={FaHistory} boxSize={[3, 3.5, 4]} />
-                    <Text display={["none", "none", "block"]}>{t("History")}</Text>
+                    <Text display={["none", "none", "block"]}>{t("daily.tabs.history")}</Text>
                 </HStack>
             </Tab>
         </TabList>

@@ -27,7 +27,7 @@ const ModalButtons = memo(({ onConfirm, onDecline, t }) => (
       onClick={onConfirm}
       size={["sm", "md"]}
     >
-      {t("Yes")}
+      {t("common.yes")}
     </Button>
     <Button 
       variant="ghost" 
@@ -35,7 +35,7 @@ const ModalButtons = memo(({ onConfirm, onDecline, t }) => (
       onClick={onDecline}
       size={["sm", "md"]}
     >
-      {t("No")}
+      {t("common.no")}
     </Button>
   </Stack>
 ));
@@ -67,14 +67,14 @@ const HardcorePromptModal = memo(() => {
           fontSize={["lg", "xl"]}
           py={[3, 5]}
         >
-          🔥 {t("Hardcore mode")} 🔥
+          🔥 {t("modals.hardcore.title")} 🔥
         </ModalHeader>
         <ModalBody>
           <Text 
             fontSize={["sm", "md"]}
             textAlign="center"
           >
-            {t("Continue in hardcore mode to try to discover all the lyrics and earn more points?")}
+            {t("modals.hardcore.prompt")}
           </Text>
         </ModalBody>
         <ModalFooter>
