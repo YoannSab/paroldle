@@ -38,7 +38,7 @@ const LanguageFilter = memo(({ availableLanguages, selectedLanguages, setSelecte
   </Box>
 ));
 
-const DecadesFilter = memo(({ availableDecades, selectedDecades, setSelectedDecades, stackDirection }) => {
+const DecadesFilter = memo(({ availableDecades, selectedDecades, setSelectedDecades, stackDirection, t }) => {
   const handleChange = useMemo(() => 
     (vals) => setSelectedDecades(vals.map(Number)), 
     [setSelectedDecades]
@@ -47,7 +47,7 @@ const DecadesFilter = memo(({ availableDecades, selectedDecades, setSelectedDeca
   return (
     <Box>
       <Text fontWeight="bold" mb={2}>
-        Decades
+        {t("filters.decades")}
       </Text>
       <CheckboxGroup
         value={selectedDecades.map(String)}
@@ -157,8 +157,9 @@ const Filters = memo(({
     availableDecades,
     selectedDecades,
     setSelectedDecades,
-    stackDirection
-  }), [availableDecades, selectedDecades, setSelectedDecades, stackDirection]);
+    stackDirection,
+    t
+  }), [availableDecades, selectedDecades, setSelectedDecades, stackDirection, t]);
 
   const styleFilterProps = useMemo(() => ({
     availableStyles,

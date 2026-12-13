@@ -88,6 +88,7 @@ const resources = {
                     stop: "Cliquez pour arrêter de chanter",
                     notSupported: "Reconnaissance vocale non supportée",
                 },
+                musicPlayback: "Lecture de la musique",
                 hideSong: "Masquer la chanson",
                 showSong: "Afficher la chanson",
                 chooseSong: "Choisissez une chanson pour commencer à jouer",
@@ -136,6 +137,7 @@ const resources = {
                 retry: "Réessayer",
                 pts: "pts",
                 words: "mots",
+                tooltip: "Une infobulle",
             },
             filters: {
                 title: "Filtres",
@@ -145,6 +147,7 @@ const resources = {
                     english: "Anglais",
                 },
                 style: "Style",
+                decades: "Décennies",
                 songStatus: "État de la chanson",
                 status: {
                     unlocked: "Débloquées",
@@ -406,6 +409,7 @@ const resources = {
                     stop: "Click to stop singing",
                     notSupported: "Voice recognition not supported",
                 },
+                musicPlayback: "Music playback",
                 hideSong: "Hide the song",
                 showSong: "Show the song",
                 chooseSong: "Choose a song to start playing",
@@ -454,6 +458,7 @@ const resources = {
                 retry: "Retry",
                 pts: "pts",
                 words: "words",
+                tooltip: "A tooltip",
             },
             filters: {
                 title: "Filters",
@@ -463,6 +468,7 @@ const resources = {
                     english: "English",
                 },
                 style: "Style",
+                decades: "Decades",
                 songStatus: "Song status",
                 status: {
                     unlocked: "Unlocked",

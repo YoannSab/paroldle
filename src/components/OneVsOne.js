@@ -30,7 +30,7 @@ const SongsList = ({ allSongs, foundSongs, playerName }) => {
                     <Tooltip
                         key={i}
                         label={label}
-                        aria-label="A tooltip"
+                        aria-label={t("common.tooltip")}
                     >
                         <ListItem
                             key={i}
