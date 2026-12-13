@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, memo, useMemo } from 'react';
+import React, { useEffect, useRef, useCallback, memo, useMemo, useReducer } from 'react';
 import {
   Modal,
   ModalOverlay,
@@ -156,7 +156,6 @@ const FirebaseSignalingModal = memo(({
   setPlayerName,
   setOtherPlayersInfo,
   gameMode,
-  gameModeRef,
   song,
   isConnected,
   setIsConnected,
@@ -165,12 +164,21 @@ const FirebaseSignalingModal = memo(({
   selectedImage,
   setSelectedImage,
 }) => {
-  const [roomInput, setRoomInput] = useState('');
-  const [playerNameInput, setPlayerNameInput] = useState('');
-  const [myPeerId, setMyPeerId] = useState(null);
-  const [status, setStatus] = useState('Enter a room id and a name');
-  const [error, setError] = useState('');
-  const [openRooms, setOpenRooms] = useState([]);
+  // État local regroupé ; isConnected (parent) est synchronisé dans le
+  // handler de statut, plus par un effet qui surveille status.
+  const [local, setLocal] = useReducer(
+    (state, changes) => ({ ...state, ...changes }),
+    { roomInput: '', playerNameInput: '', myPeerId: null,
+      status: 'Enter a room id and a name', error: '', openRooms: [] }
+  );
+  const { roomInput, playerNameInput, myPeerId, status, error, openRooms } = local;
+  const setRoomInput = useCallback((roomInput) => setLocal({ roomInput }), []);
+  const setPlayerNameInput = useCallback((playerNameInput) => setLocal({ playerNameInput }), []);
+  const setError = useCallback((error) => setLocal({ error }), []);
+  const setStatus = useCallback((status) => {
+    setLocal({ status });
+    setIsConnected(status.startsWith('Connected'));
+  }, [setIsConnected]);
   
   const toast = useToast();
   const { t } = useTranslation();
@@ -179,9 +187,9 @@ const FirebaseSignalingModal = memo(({
   // Références pour PeerJS et connexions
   const peerRef = useRef(null);
   const connectionsRef = useRef({});
-  const playerNameRef = useRef(playerName);
   const playersMappingRef = useRef({});
-  const roomIdRef = useRef(roomId);
+  // Un seul ref « dernières valeurs » pour les callbacks PeerJS/Firebase.
+  const latestRef = useRef({ playerName, roomId, gameMode });
   // Désinscriptions des listeners Firebase de la salle courante et
   // garde anti-double jonction : sans cela, chaque jonction empilait
   // des listeners jamais retirés.
@@ -189,14 +197,9 @@ const FirebaseSignalingModal = memo(({
   const joiningRef = useRef(false);
   const presenceRef = useRef(null); // { roomId, playerName } une fois connecté
 
-  // Mise à jour des refs pour éviter les dépendances circulaires
   useEffect(() => {
-    playerNameRef.current = playerName;
-  }, [playerName]);
-
-  useEffect(() => {
-    roomIdRef.current = roomId;
-  }, [roomId]);
+    latestRef.current = { playerName, roomId, gameMode };
+  }, [playerName, roomId, gameMode]);
 
   // Enregistrer la photo de profil dans localStorage et Firebase
   useEffect(() => {
@@ -213,10 +216,6 @@ const FirebaseSignalingModal = memo(({
     }
   }, [selectedImage, isConnected, roomId, playerName]);
 
-  // Mise à jour de l'état de connexion
-  useEffect(() => {
-    setIsConnected(status.startsWith('Connected'));
-  }, [status, setIsConnected]);
 
   // Mise à jour automatique des salles ouvertes à partir de Firebase
   useEffect(() => {
@@ -236,7 +235,7 @@ const FirebaseSignalingModal = memo(({
           return { roomId, playersCount };
         });
       }
-      setOpenRooms(roomsList);
+      setLocal({ openRooms: roomsList });
     }, (error) => {
       console.error("Error listening to rooms", error);
     });
@@ -266,7 +265,7 @@ const FirebaseSignalingModal = memo(({
     const peer = new Peer();
     
     peer.on('open', (id) => {
-      setMyPeerId(id);
+      setLocal({ myPeerId: id });
     });
 
     peer.on('error', (err) => {
@@ -347,15 +346,15 @@ const FirebaseSignalingModal = memo(({
               conn.send({ 
                 type: 'game_data', 
                 text: msg, 
-                sender: playerNameRef.current, 
-                gameMode: gameModeRef.current 
+                sender: latestRef.current.playerName, 
+                gameMode: latestRef.current.gameMode 
               });
             },
           },
         }));
       }
     });
-  }, [setOtherPlayersInfo, gameModeRef]);
+  }, [setOtherPlayersInfo]);
 
   // Vérification des connexions actives
   const checkIfAnyConnected = useCallback(() => {
@@ -367,14 +366,14 @@ const FirebaseSignalingModal = memo(({
           conn.send({ 
             type: 'game_data', 
             text: msg, 
-            sender: playerNameRef.current, 
-            gameMode: gameModeRef.current 
+            sender: latestRef.current.playerName, 
+            gameMode: latestRef.current.gameMode 
           });
         });
       };
       onConnected(broadcast);
     }
-  }, [onConnected, gameModeRef]);
+  }, [onConnected]);
 
   // Retirer les listeners Firebase de la salle courante
   const clearRoomListeners = useCallback(() => {
@@ -427,7 +426,7 @@ const FirebaseSignalingModal = memo(({
       await set(myPlayerRef, {
         name: playerNameLocal,
         peerId: myPeerId,
-        gameMode: gameModeRef.current || null,
+        gameMode: latestRef.current.gameMode || null,
         song: song ? { index: song.index, style: song.style } : null,
         profilePicture: selectedImage || "pdp1",
       });
@@ -576,15 +575,16 @@ const FirebaseSignalingModal = memo(({
     myPeerId,
     setRoomId,
     setPlayerName,
-    gameModeRef,
-    song,
+      song,
     setRoomPlayers,
     setOtherPlayersInfo,
     setupDataConnection,
     clearRoomListeners,
     toast,
     t,
-    selectedImage
+    selectedImage,
+    setStatus,
+    setError
   ]);
 
   // Déconnexion
@@ -634,7 +634,7 @@ const FirebaseSignalingModal = memo(({
       duration: 5000,
       isClosable: true,
     });
-  }, [clearRoomListeners, setRoomPlayers, setPlayerName, setRoomId, onDisconnected, toast, t]);
+  }, [clearRoomListeners, setRoomPlayers, setPlayerName, setRoomId, onDisconnected, toast, t, setStatus, setError]);
 
   // Nettoyage au démontage : listeners Firebase retirés, la présence
   // est supprimée par onDisconnect côté serveur.

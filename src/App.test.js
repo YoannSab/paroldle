@@ -2,6 +2,7 @@ import seedrandom from 'seedrandom';
 import generateQuiz, { getRandomYears, shuffleArray } from './generate_quiz';
 import { stringToList, matchWord, isAlphanumeric } from './lyricsUtils';
 import { isValidRoomId, isValidPlayerName } from './utils/validation';
+import { appReducer } from './state/appReducer';
 import { resources } from './i18n';
 
 describe('getRandomYears', () => {
@@ -146,5 +147,80 @@ describe('i18n', () => {
     const frKeys = Object.keys(resources.fr.translation).sort();
     const enKeys = Object.keys(resources.en.translation).sort();
     expect(frKeys).toEqual(enKeys);
+  });
+});
+
+describe('appReducer — Daily (régression : points du jour qui disparaissent)', () => {
+  const baseState = (overrides = {}) => ({
+    game: {
+      mode: 'daily', index: 7, song: { title: 'Titre', author: 'Artiste' },
+      gameState: 'guessing_normal', guessList: Array(30).fill('mot'),
+      foundSongs: {}, inProgressSongs: [], trophies: 0, ...overrides.game,
+    },
+    daily: { date: '2026-12-13', index: 7, scores: {}, view: 'song', totalPoints: 0, ...overrides.daily },
+    multiplayer: { otherPlayersInfo: {}, playerName: 'Yoann', wantsTie: false, ...overrides.multiplayer },
+    ui: { showVictory: false, showHardcorePrompt: false, ...overrides.ui },
+  });
+
+  test('SONG_WON via GAME_STATE_CHANGED : points calculés dans la transition', () => {
+    const next = appReducer(baseState(), { type: 'GAME_STATE_CHANGED', gameState: 'victory_normal' });
+    expect(next.daily.totalPoints).toBe(170); // 200 - 30 mots
+    expect(next.daily.scores['2026-12-13'].song).toMatchObject({ nGuesses: 30, status: 'victory_normal' });
+    expect(next.ui.showVictory).toBe(true);
+  });
+
+  test('le quiz ne peut plus écraser le total : il ne fait qu’ajouter', () => {
+    let state = appReducer(baseState(), { type: 'GAME_STATE_CHANGED', gameState: 'victory_normal' });
+    state = appReducer(state, { type: 'QUIZ_ANSWERED', points: 80, completed: false });
+    expect(state.daily.totalPoints).toBe(250);
+    state = appReducer(state, { type: 'QUIZ_ANSWERED', points: 0, completed: true });
+    expect(state.daily.totalPoints).toBe(250);
+    expect(state.daily.scores['2026-12-13'].quiz.score).toBe(250);
+    // Points négatifs ignorés, jamais de recul du total.
+    state = appReducer(state, { type: 'QUIZ_ANSWERED', points: -50, completed: false });
+    expect(state.daily.totalPoints).toBe(250);
+  });
+
+  test('hardcore après victoire normale : +100, une seule fois', () => {
+    let state = appReducer(baseState(), { type: 'GAME_STATE_CHANGED', gameState: 'victory_normal' });
+    state = appReducer(state, { type: 'GAME_STATE_CHANGED', gameState: 'guessing_hardcore' });
+    state = appReducer(state, { type: 'GAME_STATE_CHANGED', gameState: 'victory_hardcore' });
+    expect(state.daily.totalPoints).toBe(270);
+    expect(state.daily.scores['2026-12-13'].song.status).toBe('victory_hardcore');
+  });
+
+  test('abandon : score enregistré sans points, quiz débloqué (entrée du jour)', () => {
+    const next = appReducer(baseState(), { type: 'GAME_STATE_CHANGED', gameState: 'abandonned_normal' });
+    expect(next.daily.totalPoints).toBe(0);
+    expect(next.daily.scores['2026-12-13'].song.status).toBe('abandonned');
+  });
+
+  test('DAY_ROLLED_OVER réinitialise le jour sans toucher à l’historique', () => {
+    const state = baseState({ daily: { totalPoints: 400, scores: { '2026-12-13': { quiz: { score: 400 } } } } });
+    const next = appReducer(state, { type: 'DAY_ROLLED_OVER', date: '2026-12-14' });
+    expect(next.daily).toMatchObject({ date: '2026-12-14', totalPoints: 0, view: 'song', index: null });
+    expect(next.daily.scores['2026-12-13'].quiz.score).toBe(400);
+  });
+
+  test('victoire classic atomique : foundSongs + trophées + prompt hardcore', () => {
+    const state = baseState({ game: { mode: 'classic' } });
+    const next = appReducer(state, { type: 'GAME_STATE_CHANGED', gameState: 'victory_normal' });
+    expect(next.game.foundSongs[7]).toBe('normal');
+    expect(next.game.trophies).toBeGreaterThan(0);
+    expect(next.ui.showHardcorePrompt).toBe(true);
+    // Rejouer la même transition ne double pas les trophées.
+    const again = appReducer(
+      { ...next, game: { ...next.game, gameState: 'guessing_normal' } },
+      { type: 'GAME_STATE_CHANGED', gameState: 'victory_normal' }
+    );
+    expect(again.game.trophies).toBe(next.game.trophies);
+  });
+
+  test('GUESSES_ADDED déduplique et marque la chanson en cours', () => {
+    const state = baseState({ game: { guessList: ['déjà'] } });
+    const next = appReducer(state, { type: 'GUESSES_ADDED', words: ['nouveau', 'déjà'], mine: true });
+    expect(next.game.guessList).toEqual(['nouveau', 'déjà']);
+    expect(next.game.inProgressSongs).toContain(7);
+    expect(next.game.guess).toBe('déjà');
   });
 });

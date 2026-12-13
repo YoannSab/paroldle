@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Box, Button, Text, Heading, VStack, HStack, Divider, Tooltip, Icon, Flex, useColorModeValue, Image } from '@chakra-ui/react';
+import React, { useEffect, useCallback, useRef, useReducer } from 'react';
+import { Box, Button, Text, Heading, VStack, HStack, Divider, Tooltip, Icon, Flex, useColorModeValue } from '@chakra-ui/react';
 import { List, ListItem } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
 import useColors from '../hooks/useColors';
@@ -66,10 +66,13 @@ const OneVsOne = ({
 }) => {
     const colors = useColors();
     const { t } = useTranslation();
-    const [countdown, setCountdown] = useState(null);
-    const [combatStarted, setCombatStarted] = useState(false);
-    const [combatTimer, setCombatTimer] = useState(0);
-    const [isTieButtonDisabled, setIsTieButtonDisabled] = useState(false);
+    // État de combat regroupé en un objet.
+    const [combat, setCombat] = useReducer(
+        (state, changes) => ({ ...state, ...(typeof changes === 'function' ? changes(state) : changes) }),
+        { countdown: null, started: false, timer: 0, tieButtonDisabled: false }
+    );
+    const { countdown, started: combatStarted, timer: combatTimer, tieButtonDisabled: isTieButtonDisabled } = combat;
+    const setCountdown = (countdown) => setCombat({ countdown });
     const tieTimeoutRef = useRef(null);
 
     // Boutons de préparation
@@ -84,11 +87,11 @@ const OneVsOne = ({
     const handleAskForTie = () => {
         sendToPlayers(JSON.stringify({ wantsTie: true }));
         setWantsTie(true);
-        setIsTieButtonDisabled(true);
+        setCombat({ tieButtonDisabled: true });
         // enable in 10 seconds
         if (tieTimeoutRef.current) clearTimeout(tieTimeoutRef.current);
         tieTimeoutRef.current = setTimeout(() => {
-            setIsTieButtonDisabled(false);
+            setCombat({ tieButtonDisabled: false });
             setWantsTie(false);
         }, 10000);
     };
@@ -173,8 +176,7 @@ const OneVsOne = ({
         setOtherPlayersInfo(newOtherPlayersInfo);
 
         setBattleState("fighting");
-        setCombatStarted(true);
-        setCountdown(null);
+        setCombat({ started: true, countdown: null });
     };
 
     // Minuteur du combat
@@ -182,7 +184,7 @@ const OneVsOne = ({
         let timerId;
         if (combatStarted) {
             timerId = setInterval(() => {
-                setCombatTimer(prev => prev + 1);
+                setCombat((prev) => ({ timer: prev.timer + 1 }));
             }, 1000);
         }
         return () => {
@@ -193,8 +195,7 @@ const OneVsOne = ({
     const handleEndGame = (status) => {
 
         setBattleState(status);
-        setCombatStarted(false);
-        setCombatTimer(0);
+        setCombat({ started: false, timer: 0 });
         setFightIndex(null);
         setBattleStartTime(null);
         setWantsTie(false);

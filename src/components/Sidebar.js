@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useState, useMemo, useCallback } from 'react';
+import React, { memo, useEffect, useMemo, useCallback, useReducer } from 'react';
 import { Icon } from '@chakra-ui/icons';
 import {
   Box,
@@ -70,72 +70,39 @@ const Sidebar = ({
   const colors = useColors();
   const { t } = useTranslation();
 
-  const [allSongs, setAllSongs] = useState([]);
-  // Filtres locaux
-  const [selectedLanguages, setSelectedLanguages] = useState([]);
-  const [selectedDecades, setSelectedDecades] = useState([]);
-  const [selectedStyles, setSelectedStyles] = useState([]);
-  const [filterAvailable, setFilterAvailable] = useState(false);
-  // Nouveaux filtres pour l'état des chansons
-  const [selectedStatuses, setSelectedStatuses] = useState([]);
-
-  // Pour gérer l’expansion par style
-  const [expandedStyles, setExpandedStyles] = useState({});
-  const [activeTab, setActiveTab] = useState(gameMode ? (gameMode === 'daily' ? 0 : gameMode === 'classic' ? 1 : gameMode === 'NOPLP' ? 2 : 3) : 0);
+  // Filtres + catalogue regroupés ; l'onglet actif est dérivé du mode
+  // (avant : activeTab <-> gameMode synchronisés par deux useEffect,
+  // avec des setIsReady temporisés).
+  const [local, setLocal] = useReducer(
+    (state, changes) => ({ ...state, ...changes }),
+    { allSongs: [], languages: [], decades: [], styles: [], statuses: [],
+      filterAvailable: false, expandedStyles: {} }
+  );
+  const { allSongs, expandedStyles } = local;
+  const selectedLanguages = local.languages;
+  const selectedDecades = local.decades;
+  const selectedStyles = local.styles;
+  const selectedStatuses = local.statuses;
+  const filterAvailable = local.filterAvailable;
+  const setSelectedLanguages = useCallback((languages) => setLocal({ languages }), []);
+  const setSelectedDecades = useCallback((decades) => setLocal({ decades }), []);
+  const setSelectedStyles = useCallback((styles) => setLocal({ styles }), []);
+  const setSelectedStatuses = useCallback((statuses) => setLocal({ statuses }), []);
+  const setFilterAvailable = useCallback((filterAvailable) => setLocal({ filterAvailable }), []);
+  const activeTab = gameMode === 'classic' ? 1 : gameMode === 'NOPLP' ? 2 : gameMode === 'battle' ? 3 : 0;
 
   // Chargement initial de la songList (imaginée comme statique)
   useEffect(() => {
     let cancelled = false;
     getSongsCatalog()
       .then((data) => {
-        if (!cancelled) setAllSongs(data);
+        if (!cancelled) setLocal({ allSongs: data });
       })
       .catch((err) => console.error("Erreur lors du chargement des chansons:", err));
     return () => { cancelled = true; };
   }, []);
 
 
-
-  useEffect(() => {
-    if (isMobile) return;
-
-    if (gameMode === 'NOPLP' && activeTab !== 2) {
-      setActiveTab(2);
-      setIsReady(false);
-      setTimeout(() => {
-        setIsReady(true);
-      }
-        , 1000
-      );
-    }
-    else if (gameMode === 'classic' && activeTab !== 1) {
-      setActiveTab(1);
-      setIsReady(false);
-      setTimeout(() => {
-        setIsReady(true);
-      }
-        , 1000
-      );
-    }
-    else if (gameMode === 'battle' && activeTab !== 3) {
-      setActiveTab(3);
-      setIsReady(false);
-      setTimeout(() => {
-        setIsReady(true);
-      }
-        , 1000
-      );
-    }
-    if (gameMode === 'daily' && activeTab !== 0) {
-      setActiveTab(0);
-      setIsReady(false);
-      setTimeout(() => {
-        setIsReady(true);
-      }
-        , 1000
-      );
-    }
-  }, [gameMode]);
 
   // Pré-calcul : regrouper et trier les chansons par style
   const sortedSongsByStyle = useMemo(() => {
@@ -251,8 +218,8 @@ const Sidebar = ({
 
   // Permet d'afficher/masquer un groupe de style
   const toggleGroup = useCallback((style) => {
-    setExpandedStyles((prev) => ({ ...prev, [style]: !prev[style] }));
-  }, []);
+    setLocal({ expandedStyles: { ...expandedStyles, [style]: !expandedStyles[style] } });
+  }, [expandedStyles]);
 
   // Calcul des trophées et chansons manquants pour débloquer une chanson
   const getRequirementsForSong = useCallback(
@@ -270,23 +237,8 @@ const Sidebar = ({
 
   const handleOnChange = useCallback((index) => {
     setSideBarLoading(true);
-    setActiveTab(index);
-  }, [setSideBarLoading]);
-
-  useEffect(() => {
-    if (activeTab === 0 && gameMode !== 'daily') {
-      setGameMode('daily');
-    }
-    else if (activeTab === 1 && gameMode !== 'classic') {
-      setGameMode('classic');
-    } else if (activeTab === 2 && gameMode !== 'NOPLP') {
-      setGameMode('NOPLP');
-    }
-    else if (activeTab === 3 && gameMode !== 'battle') {
-      setGameMode('battle');
-    }
-  }, [activeTab, setGameMode]);
-
+    setGameMode(['daily', 'classic', 'NOPLP', 'battle'][index]);
+  }, [setSideBarLoading, setGameMode]);
 
   const sortedPlayers = useMemo(() => ([...roomPlayers].filter((player) => player === playerName ? battleState !== "not_participating" :
     otherPlayersInfo[player].battleState !== "not_participating")
