@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useState, useMemo, useCallback } from 'react';
+import React, { memo, useEffect, useMemo, useCallback, useReducer } from 'react';
 import { Icon } from '@chakra-ui/icons';
 import {
   Box,
@@ -29,112 +29,55 @@ import { useTranslation } from 'react-i18next';
 import useColors from '../hooks/useColors';
 import OneVsOne from './OneVsOne';
 import QuizTab from './QuizTab';
+import { getSongsCatalog } from '../lyrics';
+import { useAppState, useAppActions } from '../state/AppStateContext';
 
 // ---------- Composant principal Sidebar ----------
-const Sidebar = ({
-  index,
-  guessList,
-  setIndex,
-  setGameMode,
-  gameMode,
-  foundSongs,
-  trophies,
-  sideBarLoading,
-  setSideBarLoading,
-  inProgressSongs,
-  isConnected,
-  roomPlayers,
-  otherPlayersInfo,
-  setOtherPlayersInfo,
-  setRtcModalOpen,
-  playerName,
-  sendGuessListCallback,
-  setIsReady,
-  battleState,
-  setBattleState,
-  guess,
-  battleStartTime,
-  setBattleStartTime,
-  setFightIndex,
-  fightIndex,
-  gameState,
-  setWantsTie,
-  roomId,
-  selectedImage,
-  dailyScores,
-  setDailySongOrQuiz,
-  dailyTotalPoints,
-  isMobile,
-}) => {
+const Sidebar = () => {
+  const { game, ui, multiplayer } = useAppState();
+  const { selectMode, patchUi, patchMultiplayer } = useAppActions();
+  const { foundSongs, trophies } = game;
+  const gameMode = game.mode;
+  const { sideBarLoading } = ui;
+  const { isConnected, roomPlayers, otherPlayersInfo, playerName, battleState } = multiplayer;
+  const setSideBarLoading = useCallback((sideBarLoading) => patchUi({ sideBarLoading }), [patchUi]);
+  const setRtcModalOpen = useCallback((rtcModalOpen) => patchMultiplayer({ rtcModalOpen }), [patchMultiplayer]);
   const colors = useColors();
   const { t } = useTranslation();
 
-  const [allSongs, setAllSongs] = useState([]);
-  // Filtres locaux
-  const [selectedLanguages, setSelectedLanguages] = useState([]);
-  const [selectedDecades, setSelectedDecades] = useState([]);
-  const [selectedStyles, setSelectedStyles] = useState([]);
-  const [filterAvailable, setFilterAvailable] = useState(false);
-  // Nouveaux filtres pour l'état des chansons
-  const [selectedStatuses, setSelectedStatuses] = useState([]);
-
-  // Pour gérer l’expansion par style
-  const [expandedStyles, setExpandedStyles] = useState({});
-  const [activeTab, setActiveTab] = useState(gameMode ? (gameMode === 'daily' ? 0 : gameMode === 'classic' ? 1 : gameMode === 'NOPLP' ? 2 : 3) : 0);
-  console.log('Sidebar Rerendered');
+  // Filtres + catalogue regroupés ; l'onglet actif est dérivé du mode
+  // (avant : activeTab <-> gameMode synchronisés par deux useEffect,
+  // avec des setIsReady temporisés).
+  const [local, setLocal] = useReducer(
+    (state, changes) => ({ ...state, ...changes }),
+    { allSongs: [], languages: [], decades: [], styles: [], statuses: [],
+      filterAvailable: false, expandedStyles: {} }
+  );
+  const { allSongs, expandedStyles } = local;
+  const selectedLanguages = local.languages;
+  const selectedDecades = local.decades;
+  const selectedStyles = local.styles;
+  const selectedStatuses = local.statuses;
+  const filterAvailable = local.filterAvailable;
+  const setSelectedLanguages = useCallback((languages) => setLocal({ languages }), []);
+  const setSelectedDecades = useCallback((decades) => setLocal({ decades }), []);
+  const setSelectedStyles = useCallback((styles) => setLocal({ styles }), []);
+  const setSelectedStatuses = useCallback((statuses) => setLocal({ statuses }), []);
+  const setFilterAvailable = useCallback((filterAvailable) => setLocal({ filterAvailable }), []);
+  const activeTab = gameMode === 'classic' ? 1 : gameMode === 'NOPLP' ? 2 : gameMode === 'battle' ? 3 : 0;
 
   // Chargement initial de la songList (imaginée comme statique)
   useEffect(() => {
-    fetch('/songs_lyrics.json')
-      .then((response) => response.json())
+    let cancelled = false;
+    getSongsCatalog()
       .then((data) => {
-        setAllSongs(data);
+        if (!cancelled) setLocal({ allSongs: data });
       })
       .catch((err) => console.error("Erreur lors du chargement des chansons:", err));
+    return () => { cancelled = true; };
   }, []);
 
 
-
-  useEffect(() => {
-    if (isMobile) return;
-
-    if (gameMode === 'NOPLP' && activeTab !== 2) {
-      setActiveTab(2);
-      setIsReady(false);
-      setTimeout(() => {
-        setIsReady(true);
-      }
-        , 1000
-      );
-    }
-    else if (gameMode === 'classic' && activeTab !== 1) {
-      setActiveTab(1);
-      setIsReady(false);
-      setTimeout(() => {
-        setIsReady(true);
-      }
-        , 1000
-      );
-    }
-    else if (gameMode === 'battle' && activeTab !== 3) {
-      setActiveTab(3);
-      setIsReady(false);
-      setTimeout(() => {
-        setIsReady(true);
-      }
-        , 1000
-      );
-    }
-    if (gameMode === 'daily' && activeTab !== 0) {
-      setActiveTab(0);
-      setIsReady(false);
-      setTimeout(() => {
-        setIsReady(true);
-      }
-        , 1000
-      );
-    }
-  }, [gameMode]);
 
   // Pré-calcul : regrouper et trier les chansons par style
   const sortedSongsByStyle = useMemo(() => {
@@ -250,8 +193,8 @@ const Sidebar = ({
 
   // Permet d'afficher/masquer un groupe de style
   const toggleGroup = useCallback((style) => {
-    setExpandedStyles((prev) => ({ ...prev, [style]: !prev[style] }));
-  }, []);
+    setLocal({ expandedStyles: { ...expandedStyles, [style]: !expandedStyles[style] } });
+  }, [expandedStyles]);
 
   // Calcul des trophées et chansons manquants pour débloquer une chanson
   const getRequirementsForSong = useCallback(
@@ -269,23 +212,8 @@ const Sidebar = ({
 
   const handleOnChange = useCallback((index) => {
     setSideBarLoading(true);
-    setActiveTab(index);
-  }, [setSideBarLoading]);
-
-  useEffect(() => {
-    if (activeTab === 0 && gameMode !== 'daily') {
-      setGameMode('daily');
-    }
-    else if (activeTab === 1 && gameMode !== 'classic') {
-      setGameMode('classic');
-    } else if (activeTab === 2 && gameMode !== 'NOPLP') {
-      setGameMode('NOPLP');
-    }
-    else if (activeTab === 3 && gameMode !== 'battle') {
-      setGameMode('battle');
-    }
-  }, [activeTab, setGameMode]);
-
+    selectMode(['daily', 'classic', 'NOPLP', 'battle'][index]);
+  }, [setSideBarLoading, selectMode]);
 
   const sortedPlayers = useMemo(() => ([...roomPlayers].filter((player) => player === playerName ? battleState !== "not_participating" :
     otherPlayersInfo[player].battleState !== "not_participating")
@@ -306,10 +234,10 @@ const Sidebar = ({
       >
         <Heading size={{ base: "md", xl: "lg" }} mb={2}>🎵 Paroldle</Heading>
         <Heading size={{ base: "sm", xl: "md" }} mb={3}>
-          {activeTab === 0 ? t("Daily") : activeTab === 1 ? t("Classic") : activeTab === 2 ? t("NOPLP") : t("Battle")}
+          {activeTab === 0 ? t("modes.dailyShort") : activeTab === 1 ? t("modes.classicShort") : activeTab === 2 ? t("modes.noplpShort") : t("modes.battleShort")}
         </Heading>
         <Divider width="80%" borderWidth="2px" mx="auto" mb={3} borderColor={colors.text} />
-        <GuessListDisplay guessList={guessList} />
+        <GuessListDisplay />
       </Box>
       <Box
         p={{ base: 1, xl: 2 }}
@@ -335,6 +263,7 @@ const Sidebar = ({
             >
               <Flex width={ "auto" }>
                 <Tab
+                  aria-label={t("modes.dailyShort")}
                   _selected={{ bg: colors.tabsColors[0] }}
                   _hover={{ bg: colors.tabsColors[0] }}
                   color="white"
@@ -347,13 +276,14 @@ const Sidebar = ({
                   minWidth="0"
                   borderWidth={2}
                 >
-                  <Icon as={MdToday} mr={2} />
-                  <Box display={{ base: "none", sm: "block" }}>{t("Daily")}</Box>
+                  <Icon as={MdToday} mr={2} aria-hidden />
+                  <Box display={{ base: "none", sm: "block" }}>{t("modes.dailyShort")}</Box>
                 </Tab>
               </Flex>
 
               <Flex width={"auto" }>
                 <Tab
+                  aria-label={t("modes.classicShort")}
                   _selected={{ bg: colors.tabsColors[1] }}
                   _hover={{ bg: colors.tabsColors[1] }}
                   color="white"
@@ -367,12 +297,13 @@ const Sidebar = ({
                   borderWidth={2}
                 >
                   <Icon as={FaMusic} mr={2} />
-                  <Box display={{ base: "none", sm: "block" }}>{t("Classic")}</Box>
+                  <Box display={{ base: "none", sm: "block" }}>{t("modes.classicShort")}</Box>
                 </Tab>
               </Flex>
 
               <Flex width={"auto" }>
                 <Tab
+                  aria-label={t("modes.noplpShort")}
                   _selected={{ bg: colors.tabsColors[2] }}
                   _hover={{ bg: colors.tabsColors[2] }}
                   color="white"
@@ -386,12 +317,13 @@ const Sidebar = ({
                   borderWidth={2}
                 >
                   <Icon as={PiMicrophoneStageDuotone} mr={2} />
-                  <Box display={{ base: "none", sm: "block" }} fontSize="md">{t('NOPLP')}</Box>
+                  <Box display={{ base: "none", sm: "block" }} fontSize="md">{t('modes.noplpShort')}</Box>
                 </Tab>
               </Flex>
 
               <Flex width={"auto" }>
                 <Tab
+                  aria-label={t("modes.battleShort")}
                   _selected={{ bg: colors.tabsColors[3] }}
                   _hover={{ bg: colors.tabsColors[3] }}
                   color="white"
@@ -405,7 +337,7 @@ const Sidebar = ({
                   borderWidth={2}
                 >
                   <Icon as={GiBloodySword} mr={2} />
-                  <Box display={{ base: "none", sm: "block" }}>{t('Battle')}</Box>
+                  <Box display={{ base: "none", sm: "block" }}>{t('modes.battleShort')}</Box>
                 </Tab>
               </Flex>
             </Flex>
@@ -422,27 +354,13 @@ const Sidebar = ({
               p={{ base: 2, xl: 4 }}
               m={{ base: 2, xl: 4 }}
             >
-              {isConnected ? t('Connected') : t('Join a room')}
+              {isConnected ? t('multiplayer.connected') : t('multiplayer.joinRoom')}
             </Button>
           </HStack>
 
           {/* Panel Multijoueur */}
           {isConnected && (
-            <MultiplayerPanel
-              players={roomPlayers}
-              otherPlayersInfo={otherPlayersInfo}
-              playerName={playerName}
-              sendGuessListCallback={sendGuessListCallback}
-              setGameMode={setGameMode}
-              gameMode={gameMode}
-              setIndex={setIndex}
-              index={index}
-              guess={guess}
-              foundSongs={foundSongs}
-              battleState={battleState}
-              roomId={roomId}
-              selectedImage={selectedImage}
-            />
+            <MultiplayerPanel />
           )}
           {/* Contenu des onglets */}
           <TabPanels>
@@ -450,12 +368,7 @@ const Sidebar = ({
               {sideBarLoading ? (
                 <Loading />
               ) : (
-                <QuizTab
-                  dailyScores={dailyScores}
-                  setDailySongOrQuiz={setDailySongOrQuiz}
-                  setIsReady={setIsReady}
-                  dailyTotalPoints={dailyTotalPoints}
-                />
+                <QuizTab />
               )}
             </TabPanel>
 
@@ -465,16 +378,12 @@ const Sidebar = ({
               ) : (
                 <>
                   <SongsDisplay
-                    index={index}
                     groupedSongs={groupedSongs}
                     currentTierPerStyle={currentTierPerStyle}
-                    foundSongs={foundSongs}
                     toggleGroup={toggleGroup}
                     expandedStyles={expandedStyles}
-                    setIndex={setIndex}
                     getRequirementsForSong={getRequirementsForSong}
                     progressValue={progressValue}
-                    inProgressSongs={inProgressSongs}
                   />
                   <Filters
                     availableLanguages={availableLanguages}
@@ -499,13 +408,7 @@ const Sidebar = ({
               {sideBarLoading ? (
                 <Loading />
               ) : (
-                <NOPLP
-                  allSongs={allSongs}
-                  setIndex={setIndex}
-                  foundSongs={foundSongs}
-                  index={index}
-                  inProgressSongs={inProgressSongs}
-                />
+                <NOPLP allSongs={allSongs} />
               )}
             </TabPanel>
 
@@ -514,28 +417,9 @@ const Sidebar = ({
                 <Loading />
               ) : (
                 <>
-                  <OneVsOne
-                    filteredSongs={filteredFlat}
-                    allSongs={allSongs}
-                    setIndex={setIndex}
-                    playerName={playerName}
-                    roomPlayers={roomPlayers}
-                    otherPlayersInfo={otherPlayersInfo}
-                    setOtherPlayersInfo={setOtherPlayersInfo}
-                    isConnected={isConnected}
-                    battleState={battleState}
-                    setBattleState={setBattleState}
-                    battleStartTime={battleStartTime}
-                    setBattleStartTime={setBattleStartTime}
-                    setFightIndex={setFightIndex}
-                    fightIndex={fightIndex}
-                    foundSongs={foundSongs}
-                    gameState={gameState}
-                    setWantsTie={setWantsTie}
-                  />
+                  <OneVsOne filteredSongs={filteredFlat} allSongs={allSongs} />
                   {isSelector && (
                     <Filters
-                      gameMode={gameMode}
                       availableLanguages={availableLanguages}
                       availableDecades={availableDecades}
                       availableStyles={availableStyles}

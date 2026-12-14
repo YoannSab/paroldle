@@ -19,6 +19,17 @@ export const CLUE_COST_TROPHIES = 30;
 // Nombre de chansons requises pour débloquer un palier (ex : 2 chansons)
 export const SONGS_REQUIRED = 2;
 
+// Styles traduits : nom du style dans les données -> clé i18n.
+// Les styles absents de cette table s'affichent tels quels, comme avant.
+export const styleLabelKeys = {
+    "French Classics": "styles.frenchClassics",
+    "French Youtube": "styles.frenchYoutube",
+    "Rock": "styles.rock",
+    "Pop": "styles.pop",
+    "Rap": "styles.rap",
+    "Disney Songs": "styles.disneySongs",
+};
+
 export const styleEmojis = {
     "Pop": "💃",
     "Rock": "🎸",

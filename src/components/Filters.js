@@ -11,24 +11,25 @@ import {
 } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
 import useColors from '../hooks/useColors';
-import { styleEmojis } from '../constants';
+import { styleEmojis, styleLabelKeys } from '../constants';
+import { useAppState } from '../state/AppStateContext';
 
 // Composants optimisés pour éviter les re-renders
 const LanguageFilter = memo(({ availableLanguages, selectedLanguages, setSelectedLanguages, stackDirection, t }) => (
   <Box>
     <Text fontWeight="bold" mb={2}>
-      {t("Language")}
+      {t("settings.language")}
     </Text>
     <CheckboxGroup value={selectedLanguages} onChange={setSelectedLanguages}>
       <Stack direction={stackDirection} wrap="wrap" spacing={2}>
         {availableLanguages.map((lang) => (
           <Checkbox key={lang} value={lang} size={["sm", "md"]}>
             {lang === 'french'
-              ? t("French")
+              ? t("filters.language.french")
               : lang === 'italian'
-                ? t("Italian")
+                ? t("filters.language.italian")
                 : lang === 'english'
-                  ? t("English")
+                  ? t("filters.language.english")
                   : undefined}
           </Checkbox>
         ))}
@@ -37,7 +38,7 @@ const LanguageFilter = memo(({ availableLanguages, selectedLanguages, setSelecte
   </Box>
 ));
 
-const DecadesFilter = memo(({ availableDecades, selectedDecades, setSelectedDecades, stackDirection }) => {
+const DecadesFilter = memo(({ availableDecades, selectedDecades, setSelectedDecades, stackDirection, t }) => {
   const handleChange = useMemo(() => 
     (vals) => setSelectedDecades(vals.map(Number)), 
     [setSelectedDecades]
@@ -46,7 +47,7 @@ const DecadesFilter = memo(({ availableDecades, selectedDecades, setSelectedDeca
   return (
     <Box>
       <Text fontWeight="bold" mb={2}>
-        Decades
+        {t("filters.decades")}
       </Text>
       <CheckboxGroup
         value={selectedDecades.map(String)}
@@ -67,13 +68,13 @@ const DecadesFilter = memo(({ availableDecades, selectedDecades, setSelectedDeca
 const StyleFilter = memo(({ availableStyles, selectedStyles, setSelectedStyles, stackDirection, t }) => (
   <Box>
     <Text fontWeight="bold" mb={2}>
-      {t("Style")}
+      {t("filters.style")}
     </Text>
     <CheckboxGroup value={selectedStyles} onChange={setSelectedStyles}>
       <Stack direction={stackDirection} wrap="wrap" spacing={2}>
         {availableStyles.map((style) => (
           <Checkbox key={style} value={style} size={["sm", "md"]}>
-            {t(style)} {styleEmojis[style]}
+            {styleLabelKeys[style] ? t(styleLabelKeys[style]) : style} {styleEmojis[style]}
           </Checkbox>
         ))}
       </Stack>
@@ -97,7 +98,7 @@ const StatusFilter = memo(({
   return (
     <Box>
       <Text fontWeight="bold" mb={2}>
-        {t("Song status")}
+        {t("filters.songStatus")}
       </Text>
       <CheckboxGroup value={selectedStatuses} onChange={setSelectedStatuses}>
         <Stack direction={stackDirection} wrap="wrap" spacing={2}>
@@ -106,12 +107,12 @@ const StatusFilter = memo(({
             onChange={handleFilterAvailableChange}
             size={["sm", "md"]}
           >
-            {t("Unlocked")}
+            {t("filters.status.unlocked")}
           </Checkbox>
-          <Checkbox value="not_found" size={["sm", "md"]}>{t("Not found")}</Checkbox>
-          <Checkbox value="hardcore" size={["sm", "md"]}>{t("Found (hardcore)")}</Checkbox>
-          <Checkbox value="normal" size={["sm", "md"]}>{t("Found (normal)")}</Checkbox>
-          <Checkbox value="abandonned" size={["sm", "md"]}>{t("Abandoned")}</Checkbox>
+          <Checkbox value="not_found" size={["sm", "md"]}>{t("filters.status.notFound")}</Checkbox>
+          <Checkbox value="hardcore" size={["sm", "md"]}>{t("filters.status.foundHardcore")}</Checkbox>
+          <Checkbox value="normal" size={["sm", "md"]}>{t("filters.status.foundNormal")}</Checkbox>
+          <Checkbox value="abandonned" size={["sm", "md"]}>{t("filters.status.abandoned")}</Checkbox>
         </Stack>
       </CheckboxGroup>
     </Box>
@@ -120,7 +121,6 @@ const StatusFilter = memo(({
 
 // Composant principal
 const Filters = memo(({
-  gameMode,
   availableLanguages,
   availableDecades,
   availableStyles,
@@ -135,9 +135,9 @@ const Filters = memo(({
   selectedStatuses,
   setSelectedStatuses,
 }) => {
+  const { game: { mode: gameMode } } = useAppState();
   const colors = useColors();
   const { t } = useTranslation();
-  console.log('Filters Rerendered');
   // Utiliser directement les arrays pour les breakpoints plutôt que des objets
   // Cela évite de recalculer à chaque rendu ou redimensionnement
   const padding = useBreakpointValue([3, 3, 6]);
@@ -157,8 +157,9 @@ const Filters = memo(({
     availableDecades,
     selectedDecades,
     setSelectedDecades,
-    stackDirection
-  }), [availableDecades, selectedDecades, setSelectedDecades, stackDirection]);
+    stackDirection,
+    t
+  }), [availableDecades, selectedDecades, setSelectedDecades, stackDirection, t]);
 
   const styleFilterProps = useMemo(() => ({
     availableStyles,
@@ -187,7 +188,7 @@ const Filters = memo(({
       width="100%"
     >
       <Heading size={headingSize} textAlign="center" mb={4}>
-        {t("Filters")}
+        {t("filters.title")}
       </Heading>
       <Divider 
         width="80%" 

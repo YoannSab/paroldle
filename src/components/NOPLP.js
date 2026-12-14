@@ -3,6 +3,7 @@ import { Box, Input, List, ListItem, Heading, Text } from '@chakra-ui/react';
 import Loading from './Loading';
 import { useTranslation } from 'react-i18next';
 import useColors from '../hooks/useColors';
+import { useAppState, useAppActions } from '../state/AppStateContext';
 
 /** 
  * Composant SearchBar optimisé avec memo
@@ -13,7 +14,8 @@ const SearchBar = memo(({ query, onChange }) => {
   
   return (
     <Input
-      placeholder={t("Type to search...")}
+      aria-label={t("songs.searchPlaceholder")}
+      placeholder={t("songs.searchPlaceholder")}
       value={query}
       onChange={onChange}
       mb={[2, 4]}
@@ -28,6 +30,11 @@ const SearchBar = memo(({ query, onChange }) => {
  */
 const SongItem = memo(({ song, index, currentIndex, onClick, colors }) => (
   <ListItem
+    as="button"
+    type="button"
+    width="100%"
+    textAlign="left"
+    aria-current={currentIndex === song.index ? 'true' : undefined}
     p={[1, 2]}
     border="2px"
     borderColor="gray.200"
@@ -46,11 +53,12 @@ const SongItem = memo(({ song, index, currentIndex, onClick, colors }) => (
 /**
  * Composant SongsList optimisé avec memo
  */
-const SongsList = memo(({ songs, setIndex, index, colors }) => {
-  // Fonction optimisée pour gérer le clic sur une chanson
+const SongsList = memo(({ songs, colors }) => {
+  const { game: { index } } = useAppState();
+  const { selectIndex } = useAppActions();
   const handleClick = useCallback((songIndex) => {
-    setIndex(songIndex);
-  }, [setIndex]);
+    selectIndex(songIndex);
+  }, [selectIndex]);
   
   if (!songs || songs.length === 0) return null;
   
@@ -72,7 +80,7 @@ const SongsList = memo(({ songs, setIndex, index, colors }) => {
 /**
  * Composant de section mémorisé pour regrouper le contenu similaire
  */
-const SongsSection = memo(({ title, songs, emptyMessage, setIndex, index, colors }) => (
+const SongsSection = memo(({ title, songs, emptyMessage, colors }) => (
   <Box p={[3, 4]} borderRadius="3xl" boxShadow="md" mb={[2, 4]} bg={colors.lyricsBg}>
     <Heading size={["sm", "md"]} mb={[2, 4]} textAlign="center">
       {title}
@@ -82,7 +90,7 @@ const SongsSection = memo(({ title, songs, emptyMessage, setIndex, index, colors
         {emptyMessage}
       </Text>
     ) : (
-      <SongsList songs={songs} setIndex={setIndex} index={index} colors={colors} />
+      <SongsList songs={songs} colors={colors} />
     )}
   </Box>
 ));
@@ -110,7 +118,9 @@ const CurrentSongHeader = memo(({ currentSong }) => {
 /**
  * Composant principal NOPLP optimisé
  */
-const NOPLP = memo(({ allSongs, setIndex, foundSongs, index, inProgressSongs }) => {
+const NOPLP = memo(({ allSongs }) => {
+  const { game } = useAppState();
+  const { foundSongs, index, inProgressSongs } = game;
   const [searchQuery, setSearchQuery] = useState('');
   const colors = useColors();
   const { t } = useTranslation();
@@ -158,13 +168,6 @@ const NOPLP = memo(({ allSongs, setIndex, foundSongs, index, inProgressSongs }) 
     index !== null && allSongs ? allSongs[index] : null
   , [index, allSongs]);
 
-  // Props communes mémorisées pour les sections
-  const commonSectionProps = useMemo(() => ({
-    setIndex,
-    index,
-    colors
-  }), [setIndex, index, colors]);
-
   return (
     <>
       {/* En-tête avec chanson actuelle */}
@@ -175,14 +178,12 @@ const NOPLP = memo(({ allSongs, setIndex, foundSongs, index, inProgressSongs }) 
       {/* Section de recherche */}
       <Box p={[3, 4]} borderRadius="3xl" boxShadow="md" mb={[2, 4]} bg={colors.lyricsBg}>
         <Heading size={["sm", "md"]} mb={[2, 4]} textAlign="center">
-          🎤 {t("Song search")}
+          🎤 {t("songs.searchTitle")}
         </Heading>
         <SearchBar query={searchQuery} onChange={handleSearchChange} />
         {filteredSongs.length > 0 && (
-          <SongsList 
-            songs={filteredSongs} 
-            setIndex={setIndex} 
-            index={index}
+          <SongsList
+            songs={filteredSongs}
             colors={colors}
           />
         )}
@@ -190,18 +191,18 @@ const NOPLP = memo(({ allSongs, setIndex, foundSongs, index, inProgressSongs }) 
 
       {/* Section des chansons en cours */}
       <SongsSection
-        title={`⏳ ${t("Songs in progress")}`}
+        title={`⏳ ${t("songs.inProgress")}`}
         songs={filteredInProgressSongs}
-        emptyMessage={t("No songs in progress.")}
-        {...commonSectionProps}
+        emptyMessage={t("songs.noInProgress")}
+        colors={colors}
       />
 
       {/* Section des chansons complétées */}
       <SongsSection
-        title={`✔️ ${t("Completed songs")}`}
+        title={`✔️ ${t("songs.completed")}`}
         songs={filteredSongsHistory}
-        emptyMessage={t("No completed songs.")}
-        {...commonSectionProps}
+        emptyMessage={t("songs.noCompleted")}
+        colors={colors}
       />
     </>
   );

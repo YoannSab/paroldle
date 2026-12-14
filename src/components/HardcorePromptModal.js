@@ -12,6 +12,7 @@ import {
   Stack,
 } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
+import { useAppState, useAppDispatch, useAppActions } from '../state/AppStateContext';
 
 // Composant mémorisé pour les boutons du footer
 const ModalButtons = memo(({ onConfirm, onDecline, t }) => (
@@ -26,7 +27,7 @@ const ModalButtons = memo(({ onConfirm, onDecline, t }) => (
       onClick={onConfirm}
       size={["sm", "md"]}
     >
-      {t("Yes")}
+      {t("common.yes")}
     </Button>
     <Button 
       variant="ghost" 
@@ -34,15 +35,23 @@ const ModalButtons = memo(({ onConfirm, onDecline, t }) => (
       onClick={onDecline}
       size={["sm", "md"]}
     >
-      {t("No")}
+      {t("common.no")}
     </Button>
   </Stack>
 ));
 
 // Composant principal optimisé
-const HardcorePromptModal = memo(({ isOpen, onConfirm, onDecline }) => {
+const HardcorePromptModal = memo(() => {
+  const { ui } = useAppState();
+  const dispatch = useAppDispatch();
+  const { patchUi } = useAppActions();
+  const isOpen = ui.showHardcorePrompt;
+  const onConfirm = () => {
+    dispatch({ type: 'GAME_STATE_CHANGED', gameState: 'guessing_hardcore' });
+    patchUi({ showHardcorePrompt: false });
+  };
+  const onDecline = () => patchUi({ showHardcorePrompt: false });
   const { t } = useTranslation();
-  console.log('HardcorePromptModal Rerendered');
 
   return (
     <Modal 
@@ -58,14 +67,14 @@ const HardcorePromptModal = memo(({ isOpen, onConfirm, onDecline }) => {
           fontSize={["lg", "xl"]}
           py={[3, 5]}
         >
-          🔥 {t("Hardcore mode ")} 🔥
+          🔥 {t("modals.hardcore.title")} 🔥
         </ModalHeader>
         <ModalBody>
           <Text 
             fontSize={["sm", "md"]}
             textAlign="center"
           >
-            {t("Continue in hardcore mode to try to discover all the lyrics and earn more points?")}
+            {t("modals.hardcore.prompt")}
           </Text>
         </ModalBody>
         <ModalFooter>

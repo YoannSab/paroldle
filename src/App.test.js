@@ -1,8 +1,235 @@
-import { render, screen } from '@testing-library/react';
-import App from './App';
+import seedrandom from 'seedrandom';
+import generateQuiz, { getRandomYears, shuffleArray } from './generate_quiz';
+import { stringToList, matchWord, isAlphanumeric } from './lyricsUtils';
+import { isValidRoomId, isValidPlayerName } from './utils/validation';
+import { appReducer } from './state/appReducer';
+import { resources } from './i18n';
 
-test('renders learn react link', () => {
-  render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+describe('getRandomYears', () => {
+  const currentYear = new Date().getFullYear();
+
+  test('termine pour une chanson de l’année courante', () => {
+    const years = getRandomYears(currentYear, 5, seedrandom('test'));
+    expect(years).toHaveLength(5);
+    expect(new Set(years).size).toBe(5);
+    expect(years).toContain(currentYear);
+    years.forEach((y) => expect(Number.isFinite(y)).toBe(true));
+  });
+
+  test('termine pour l’année précédente', () => {
+    const years = getRandomYears(currentYear - 1, 5, seedrandom('test'));
+    expect(years).toHaveLength(5);
+    expect(new Set(years).size).toBe(5);
+    expect(years).toContain(currentYear - 1);
+  });
+
+  test('accepte une année en chaîne et la normalise en nombre', () => {
+    const years = getRandomYears('1999', 5, seedrandom('test'));
+    expect(years).toContain(1999);
+    years.forEach((y) => expect(typeof y).toBe('number'));
+  });
+
+  test('retourne un tableau vide pour une année invalide', () => {
+    expect(getRandomYears(undefined, 5)).toEqual([]);
+    expect(getRandomYears('pas une année', 5)).toEqual([]);
+    expect(getRandomYears(NaN, 5)).toEqual([]);
+  });
+});
+
+describe('shuffleArray', () => {
+  test('est déterministe avec un générateur seedé et ne mute pas l’entrée', () => {
+    const input = [1, 2, 3, 4, 5, 6, 7, 8];
+    const a = shuffleArray(input, seedrandom('graine'));
+    const b = shuffleArray(input, seedrandom('graine'));
+    expect(a).toEqual(b);
+    expect([...a].sort((x, y) => x - y)).toEqual(input);
+    expect(input).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+});
+
+describe('generateQuiz', () => {
+  const songs = {
+    42: { title: 'Titre', author: 'Artiste', album: 'Album', year: '2020' },
+  };
+  const artists = {
+    Artiste: {
+      type: 'Person',
+      birth_date: '1980',
+      country: 'FR',
+      albums: [
+        { title: 'Album', image: 'album.png' },
+        { title: 'Autre', image: 'autre.png' },
+      ],
+      top_tracks: ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six'],
+      similar_artists: ['Voisin1', 'Voisin2'],
+    },
+    Voisin1: { top_tracks: ['A1', 'A2', 'A3'] },
+    Voisin2: { top_tracks: ['B1', 'B2', 'B3'] },
+  };
+
+  beforeEach(() => {
+    global.fetch = jest.fn((url) => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve(url.includes('artists') ? artists : songs),
+    }));
+  });
+
+  afterEach(() => {
+    delete global.fetch;
+  });
+
+  test('est déterministe pour une même chanson le même jour', async () => {
+    const first = await generateQuiz('42');
+    const second = await generateQuiz('42');
+    expect(second).toEqual(first);
+  });
+
+  test('normalise l’année de sortie en nombre, comme les options', async () => {
+    const { quiz } = await generateQuiz('42');
+    const yearQuestion = quiz.questions.find((q) => q.type === 'year');
+    expect(typeof yearQuestion.correctAnswer).toBe('number');
+    expect(yearQuestion.correctAnswer).toBe(2020);
+    expect(yearQuestion.options).toContain(2020);
+    yearQuestion.options.forEach((y) => expect(typeof y).toBe('number'));
+  });
+
+  test('rejette proprement une chanson inconnue', async () => {
+    await expect(generateQuiz('inconnue')).rejects.toThrow();
+  });
+});
+
+describe('stringToList / matchWord', () => {
+  test('tokenise le français avec apostrophes', () => {
+    expect(stringToList("l'amour toujours", 'french')).toEqual(["l'", 'amour', 'toujours', '\n']);
+  });
+
+  test('normalise l’apostrophe typographique', () => {
+    expect(stringToList('l’amour', 'french')).toEqual(["l'", 'amour', '\n']);
+    expect(matchWord('l’amour', "l'amour", 'french').match).toBe(true);
+  });
+
+  test('tokenise les contractions anglaises', () => {
+    expect(stringToList("don't stop", 'english')).toEqual(["don't", 'stop', '\n']);
+  });
+
+  test('matchWord ignore les accents et la casse', () => {
+    expect(matchWord('ete', 'Été', 'french').match).toBe(true);
+    expect(matchWord('bonjour', 'bonsoir', 'french').match).toBe(false);
+  });
+
+  test('isAlphanumeric', () => {
+    expect(isAlphanumeric('mot')).toBe(true);
+    expect(isAlphanumeric(',')).toBe(false);
+  });
+});
+
+describe('validation des identifiants Firebase', () => {
+  test('roomId', () => {
+    expect(isValidRoomId('salle-1_2')).toBe(true);
+    expect(isValidRoomId('../autre')).toBe(false);
+    expect(isValidRoomId('a/b')).toBe(false);
+    expect(isValidRoomId('')).toBe(false);
+    expect(isValidRoomId('x'.repeat(33))).toBe(false);
+  });
+
+  test('playerName', () => {
+    expect(isValidPlayerName('Yoann')).toBe(true);
+    expect(isValidPlayerName('a/b')).toBe(false);
+    expect(isValidPlayerName('../admin')).toBe(false);
+    expect(isValidPlayerName('nom.avec.point')).toBe(false);
+    expect(isValidPlayerName('')).toBe(false);
+    expect(isValidPlayerName('x'.repeat(31))).toBe(false);
+  });
+});
+
+describe('i18n', () => {
+  // Les ressources sont imbriquées par domaine : on aplatit en clés pointées.
+  const flattenKeys = (node, prefix = '') => Object.entries(node).flatMap(([key, value]) => {
+    const path = prefix ? `${prefix}.${key}` : key;
+    return value && typeof value === 'object' ? flattenKeys(value, path) : [path];
+  });
+
+  test('parité des clés FR / EN, clés sémantiques (jamais de phrases)', () => {
+    const frKeys = flattenKeys(resources.fr.translation).sort();
+    const enKeys = flattenKeys(resources.en.translation).sort();
+    expect(frKeys).toEqual(enKeys);
+    for (const key of frKeys) {
+      expect(key).toMatch(/^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)*$/);
+    }
+  });
+});
+
+describe('appReducer — Daily (régression : points du jour qui disparaissent)', () => {
+  const baseState = (overrides = {}) => ({
+    game: {
+      mode: 'daily', index: 7, song: { title: 'Titre', author: 'Artiste' },
+      gameState: 'guessing_normal', guessList: Array(30).fill('mot'),
+      foundSongs: {}, inProgressSongs: [], trophies: 0, ...overrides.game,
+    },
+    daily: { date: '2026-12-13', index: 7, scores: {}, view: 'song', totalPoints: 0, ...overrides.daily },
+    multiplayer: { otherPlayersInfo: {}, playerName: 'Yoann', wantsTie: false, ...overrides.multiplayer },
+    ui: { showVictory: false, showHardcorePrompt: false, ...overrides.ui },
+  });
+
+  test('SONG_WON via GAME_STATE_CHANGED : points calculés dans la transition', () => {
+    const next = appReducer(baseState(), { type: 'GAME_STATE_CHANGED', gameState: 'victory_normal' });
+    expect(next.daily.totalPoints).toBe(170); // 200 - 30 mots
+    expect(next.daily.scores['2026-12-13'].song).toMatchObject({ nGuesses: 30, status: 'victory_normal' });
+    expect(next.ui.showVictory).toBe(true);
+  });
+
+  test('le quiz ne peut plus écraser le total : il ne fait qu’ajouter', () => {
+    let state = appReducer(baseState(), { type: 'GAME_STATE_CHANGED', gameState: 'victory_normal' });
+    state = appReducer(state, { type: 'QUIZ_ANSWERED', points: 80, completed: false });
+    expect(state.daily.totalPoints).toBe(250);
+    state = appReducer(state, { type: 'QUIZ_ANSWERED', points: 0, completed: true });
+    expect(state.daily.totalPoints).toBe(250);
+    expect(state.daily.scores['2026-12-13'].quiz.score).toBe(250);
+    // Points négatifs ignorés, jamais de recul du total.
+    state = appReducer(state, { type: 'QUIZ_ANSWERED', points: -50, completed: false });
+    expect(state.daily.totalPoints).toBe(250);
+  });
+
+  test('hardcore après victoire normale : +100, une seule fois', () => {
+    let state = appReducer(baseState(), { type: 'GAME_STATE_CHANGED', gameState: 'victory_normal' });
+    state = appReducer(state, { type: 'GAME_STATE_CHANGED', gameState: 'guessing_hardcore' });
+    state = appReducer(state, { type: 'GAME_STATE_CHANGED', gameState: 'victory_hardcore' });
+    expect(state.daily.totalPoints).toBe(270);
+    expect(state.daily.scores['2026-12-13'].song.status).toBe('victory_hardcore');
+  });
+
+  test('abandon : score enregistré sans points, quiz débloqué (entrée du jour)', () => {
+    const next = appReducer(baseState(), { type: 'GAME_STATE_CHANGED', gameState: 'abandonned_normal' });
+    expect(next.daily.totalPoints).toBe(0);
+    expect(next.daily.scores['2026-12-13'].song.status).toBe('abandonned');
+  });
+
+  test('DAY_ROLLED_OVER réinitialise le jour sans toucher à l’historique', () => {
+    const state = baseState({ daily: { totalPoints: 400, scores: { '2026-12-13': { quiz: { score: 400 } } } } });
+    const next = appReducer(state, { type: 'DAY_ROLLED_OVER', date: '2026-12-14' });
+    expect(next.daily).toMatchObject({ date: '2026-12-14', totalPoints: 0, view: 'song', index: null });
+    expect(next.daily.scores['2026-12-13'].quiz.score).toBe(400);
+  });
+
+  test('victoire classic atomique : foundSongs + trophées + prompt hardcore', () => {
+    const state = baseState({ game: { mode: 'classic' } });
+    const next = appReducer(state, { type: 'GAME_STATE_CHANGED', gameState: 'victory_normal' });
+    expect(next.game.foundSongs[7]).toBe('normal');
+    expect(next.game.trophies).toBeGreaterThan(0);
+    expect(next.ui.showHardcorePrompt).toBe(true);
+    // Rejouer la même transition ne double pas les trophées.
+    const again = appReducer(
+      { ...next, game: { ...next.game, gameState: 'guessing_normal' } },
+      { type: 'GAME_STATE_CHANGED', gameState: 'victory_normal' }
+    );
+    expect(again.game.trophies).toBe(next.game.trophies);
+  });
+
+  test('GUESSES_ADDED déduplique et marque la chanson en cours', () => {
+    const state = baseState({ game: { guessList: ['déjà'] } });
+    const next = appReducer(state, { type: 'GUESSES_ADDED', words: ['nouveau', 'déjà'], mine: true });
+    expect(next.game.guessList).toEqual(['nouveau', 'déjà']);
+    expect(next.game.inProgressSongs).toContain(7);
+    expect(next.game.guess).toBe('déjà');
+  });
 });

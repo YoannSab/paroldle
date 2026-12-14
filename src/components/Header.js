@@ -4,6 +4,7 @@ import { Box, Image, IconButton, Text, useColorModeValue, useBreakpointValue } f
 import { InfoIcon } from '@chakra-ui/icons';
 import { FaTrophy } from 'react-icons/fa';
 import { Badge } from "@chakra-ui/react";
+import { useAppState, useAppActions } from '../state/AppStateContext';
 
 // Composant TrophyBadge mémorisé
 const TrophyBadge = memo(({ trophies }) => {
@@ -61,9 +62,12 @@ const InfoButton = memo(({ onInfoClick }) => (
 ));
 
 // Composant Header principal mémorisé
-const Header = memo(({ onInfoClick, trophies }) => {
-  console.log('Header Rerendered');
-  
+const Header = memo(() => {
+  const { game } = useAppState();
+  const { patchUi } = useAppActions();
+  const onInfoClick = () => patchUi({ showInfoModal: true });
+  const trophies = game.trophies;
+
   return (
     <Box position="relative" mb={4}>
       <Image
