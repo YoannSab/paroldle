@@ -7,6 +7,7 @@ import {
 import { CalendarIcon } from '@chakra-ui/icons';
 import { FaFire, FaChartLine, FaMusic, FaQuestionCircle } from 'react-icons/fa';
 import { useTranslation } from 'react-i18next';
+import { computeDailyStats } from '../../utils/dailyStats';
 
 // Composant pour les cartes de statistiques
 const StatCard = memo(({ icon, title, value, helpText, color }) => {
@@ -118,92 +119,7 @@ const StreakBanner = memo(({ streak, maxStreak }) => {
 // Composant Statistiques
 export const UserStatistics = memo(({ dailyScores }) => {
     const { t } = useTranslation();
-
-    // Calculer les statistiques à partir des scores quotidiens
-    const stats = useMemo(() => {
-        const entries = Object.entries(dailyScores || {});
-
-        if (entries.length === 0) {
-            return {
-                totalDays: 0,
-                streak: 0,
-                maxStreak: 0,
-                maxScore: 0,
-                avgScore: 0,
-                avgWords: 0
-            };
-        }
-
-        // Trier les entrées par date
-        entries.sort((a, b) => new Date(b[0]) - new Date(a[0]));
-
-        // Calculer le streak actuel
-        let currentStreak = 0;
-        const today = new Date().toISOString().split('T')[0];
-        const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-        const dayBefore = new Date(Date.now() - 2 * 86400000).toISOString().split('T')[0];
-
-        if (dailyScores[today]) {
-            currentStreak += 1;
-        }
-        // Vérifier si joué aujourd'hui
-        if (dailyScores[yesterday]) {
-            currentStreak += 1;
-
-            // Vérifier les jours précédents
-            let checkDate = dayBefore;
-            let streakBroken = false;
-
-            while (!streakBroken) {
-                if (dailyScores[checkDate]) {
-                    currentStreak++;
-                    // Passer au jour précédent
-                    const prevDate = new Date(new Date(checkDate) - 86400000);
-                    checkDate = prevDate.toISOString().split('T')[0];
-                } else {
-                    streakBroken = true;
-                }
-            }
-        }
-
-        // Calculer les autres statistiques
-        let totalScore = 0;
-        let totalWords = 0;
-        let maxScore = 0;
-
-        entries.forEach(([_, entry]) => {
-            const score = Number(entry?.quiz?.score) || 0;
-            totalScore += score;
-            if (score > maxScore) maxScore = score;
-
-            const nGuesses = Number(entry?.song?.nGuesses);
-            totalWords += Number.isFinite(nGuesses) ? nGuesses : 0;
-        });
-
-        // Plus longue série de jours consécutifs réellement joués
-        const playedDays = new Set(entries.map(([date]) => date));
-        let maxStreak = 0;
-        playedDays.forEach((date) => {
-            const previousDay = new Date(new Date(date) - 86400000).toISOString().split('T')[0];
-            if (playedDays.has(previousDay)) return; // pas un début de série
-            let length = 0;
-            let cursor = date;
-            while (playedDays.has(cursor)) {
-                length++;
-                cursor = new Date(new Date(cursor) + 86400000).toISOString().split('T')[0];
-            }
-            if (length > maxStreak) maxStreak = length;
-        });
-
-        return {
-            totalDays: entries.length,
-            streak: currentStreak,
-            maxStreak,
-            maxScore,
-            avgScore: Math.round(totalScore / entries.length),
-            avgWords: Math.round(totalWords / entries.length)
-        };
-    }, [dailyScores]);
+    const stats = useMemo(() => computeDailyStats(dailyScores), [dailyScores]);
 
     return (
         <Box width="100%">

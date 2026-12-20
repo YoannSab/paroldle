@@ -1,6 +1,7 @@
 import React, { useState, useMemo, memo, useCallback } from "react";
 import { Box, Text } from "@chakra-ui/react";
 import useColors from "../hooks/useColors";
+import { useTranslation } from "react-i18next";
 import { isAlphanumeric } from "../lyricsUtils";
 
 
@@ -48,12 +49,16 @@ const MaskedText = memo(({
   responsiveHeight, 
   showWordLength, 
   word, 
-  partialMatch 
-}) => (
+  partialMatch
+}) => {
+  const { t } = useTranslation();
+  return (
   <Box
     as="button"
     type="button"
-    aria-label={showWordLength ? `${word.length}` : undefined}
+    aria-label={showWordLength
+      ? t("game.maskedWord.length", { count: word.length })
+      : t("game.maskedWord.showLength")}
     aria-pressed={showWordLength}
     ml={marginLeft}
     backgroundColor={otherPlayersFound ? colors.otherPlayersGuessBg : colors.maskedWordBg}
@@ -94,7 +99,8 @@ const MaskedText = memo(({
       </Text>
     )}
   </Box>
-));
+  );
+});
 
 // Composant principal LyricWords optimisé
 const LyricWords = memo(({ 

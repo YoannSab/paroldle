@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, memo } from 'react';
-import { Container, Grid, GridItem, Box, Text, useBreakpointValue } from '@chakra-ui/react';
+import React, { useCallback, useEffect, useRef, useState, memo } from 'react';
+import { Container, Grid, GridItem, Box, Text, Button, HStack, useBreakpointValue } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
 import { ref, update } from 'firebase/database';
 import { database } from '../firebase';
@@ -39,6 +39,10 @@ const AppShell = () => {
   const songRequestRef = useRef(0);
   // Index du jour au premier rendu, pour l'effet de démarrage.
   const initialDailyIndexRef = useRef(daily.index);
+  // Réessais manuels après échec de chargement (review Copilot #1).
+  const [songReloadKey, setSongReloadKey] = useState(0);
+  const [dailyAttempt, setDailyAttempt] = useState(0);
+  const [dailyLoadError, setDailyLoadError] = useState(false);
 
   // Démarrage : langue, nettoyage des clés obsolètes, index du jour si absent.
   useEffect(() => {
@@ -50,17 +54,51 @@ const AppShell = () => {
       i18n.changeLanguage(userLang.startsWith('fr') ? 'fr' : 'en');
     }
     cleanupObsoleteKeys(initialDailyIndexRef.current);
-    if (initialDailyIndexRef.current !== null) return undefined;
+  }, [i18n]);
+
+  // Index de la chanson du jour : au démarrage, après un échec réessayé,
+  // et après la bascule de journée (daily.index repasse à null).
+  useEffect(() => {
+    if (daily.index !== null) return undefined;
     let cancelled = false;
     generateDateBasedIndex()
       .then((index) => {
         if (cancelled) return;
+        setDailyLoadError(false);
         setLocalStorageItem(`paroldle_daily_index_${todayString()}`, index);
         dispatch({ type: 'DAILY_INDEX_RESOLVED', index, resetView: true, game: loadSongSlice('daily', index) });
       })
-      .catch((error) => console.error('Error generating daily index', error));
+      .catch((error) => {
+        if (cancelled) return;
+        console.error('Error generating daily index', error);
+        setDailyLoadError(true);
+      });
     return () => { cancelled = true; };
-  }, [i18n, dispatch]);
+  }, [daily.index, dailyAttempt, dispatch]);
+
+  // Bascule de journée, onglet resté ouvert après minuit UTC ou revenu au
+  // premier plan le lendemain : sans cela points et résultats continuaient
+  // d'être attribués à la veille (review Copilot #12).
+  useEffect(() => {
+    const checkDay = () => {
+      const today = todayString();
+      if (today !== daily.date) {
+        cleanupObsoleteKeys(null);
+        dispatch({ type: 'DAY_ROLLED_OVER', date: today });
+      }
+    };
+    const now = new Date();
+    const nextMidnightUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+    const timer = setTimeout(checkDay, nextMidnightUtc - now.getTime() + 1000);
+    const onVisible = () => { if (document.visibilityState === 'visible') checkDay(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', checkDay);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', checkDay);
+    };
+  }, [daily.date, dispatch]);
 
   // Chargement de la chanson sélectionnée.
   useEffect(() => {
@@ -70,15 +108,18 @@ const AppShell = () => {
       .then((data) => {
         if (songRequestRef.current !== requestId) return;
         if (data) dispatch({ type: 'SONG_LOADED', song: data });
-        else dispatch({ type: 'SONG_LOAD_FAILED', clearSelection: true });
+        else dispatch({ type: 'SONG_LOAD_FAILED' });
       })
       .catch((error) => {
         if (songRequestRef.current !== requestId) return;
         console.error('Error loading song', error);
         dispatch({ type: 'SONG_LOAD_FAILED' });
       });
-    return undefined;
-  }, [game.index, game.mode, dispatch]);
+    // Invalider la requête en cours dès que la sélection change ou
+    // disparaît (index=null) : sa réponse ne doit pas arriver dans le
+    // nouveau mode (review Copilot #2).
+    return () => { songRequestRef.current += 1; };
+  }, [game.index, game.mode, songReloadKey, dispatch]);
 
   // Présence bataille dans Firebase (vrai effet externe).
   useEffect(() => {
@@ -125,6 +166,23 @@ const AppShell = () => {
                   isListening={isListening} toggleListening={toggleListening}
                   isMobile={isMobile}
                 />
+              )}
+              {(game.loadError || (dailyLoadError && daily.index === null)) && (
+                <HStack justify="center" spacing={3} py={3} role="alert">
+                  <Text fontSize={isMobile ? 'sm' : 'md'}>
+                    {dailyLoadError && daily.index === null ? t('game.dailyLoadError') : t('game.loadError')}
+                  </Text>
+                  <Button size="sm" colorScheme="teal" onClick={() => {
+                    if (dailyLoadError && daily.index === null) {
+                      setDailyLoadError(false);
+                      setDailyAttempt((n) => n + 1);
+                    } else {
+                      setSongReloadKey((n) => n + 1);
+                    }
+                  }}>
+                    {t('common.retry')}
+                  </Button>
+                </HStack>
               )}
               <Box bg={colors.lyricsBg} p={isMobile ? 2 : 4} borderRadius="md"
                 boxShadow="inset 4px 4px 8px rgba(0,0,0,0.3), inset -4px -4px 8px rgba(255,255,255,0.7)"

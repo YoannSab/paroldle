@@ -92,6 +92,12 @@ const resources = {
                 hideSong: "Masquer la chanson",
                 showSong: "Afficher la chanson",
                 chooseSong: "Choisissez une chanson pour commencer à jouer",
+                loadError: "La chanson n'a pas pu être chargée.",
+                dailyLoadError: "La chanson du jour n'a pas pu être déterminée.",
+                maskedWord: {
+                    showLength: "Afficher la longueur du mot masqué",
+                    length: "Mot masqué de {{count}} lettres",
+                },
                 readyUp: "Mettez-vous prêt pour commencer le combat",
                 previousGuesses: "Essais précédents",
                 clue: {
@@ -413,6 +419,12 @@ const resources = {
                 hideSong: "Hide the song",
                 showSong: "Show the song",
                 chooseSong: "Choose a song to start playing",
+                loadError: "The song could not be loaded.",
+                dailyLoadError: "Today's song could not be determined.",
+                maskedWord: {
+                    showLength: "Show the masked word length",
+                    length: "Masked word, {{count}} letters",
+                },
                 readyUp: "Ready up to start the battle",
                 previousGuesses: "Previous guesses",
                 clue: {

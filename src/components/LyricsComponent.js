@@ -147,14 +147,13 @@ const LyricsColumn = memo(({
 const LyricsComponent = memo(() => {
   const { game, ui, multiplayer } = useAppState();
   const dispatch = useAppDispatch();
-  const { patchGame, sendToBattlePlayers } = useAppActions();
-  const { song, index, gameState, guess, showAllSong, isReady, trophies } = game;
+  const { patchGame, sendToBattlePlayers, submitWords } = useAppActions();
+  const { song, index, gameState, pendingGuesses, showAllSong, isReady, trophies } = game;
   const gameMode = game.mode;
   const autoplay = ui.autoplay;
   const { otherPlayersInfo, battleState } = multiplayer;
   const setGameState = useCallback((gameState) =>
     dispatch({ type: 'GAME_STATE_CHANGED', gameState }), [dispatch]);
-  const setGuess = useCallback((guess) => patchGame({ guess }), [patchGame]);
   const setGuessFeedback = useCallback((guessFeedback) => patchGame({ guessFeedback }), [patchGame]);
   const setIsReady = useCallback((isReady) => patchGame({ isReady }), [patchGame]);
   const colors = useColors();
@@ -193,9 +192,13 @@ const LyricsComponent = memo(() => {
       currentFound: { title: new Set(), lyrics: new Set(), artist: new Set() },
       clues: N_CLUES,
       showSemanticPartial: false,
+      // Vrai seulement après chargement de la progression stockée : la file
+      // de tentatives n'est traitée qu'ensuite, jamais contre des Sets vides
+      // qui écraseraient la progression (review Copilot #8).
+      hydrated: false,
     }
   );
-  const { found, partial, semanticPartial, currentFound, clues, showSemanticPartial } = progress;
+  const { found, partial, semanticPartial, currentFound, clues, showSemanticPartial, hydrated } = progress;
 
   // Condition de victoire, calculée là où found change (chargement ou guess)
   // plutôt que par un effet qui surveille found/gameState.
@@ -249,7 +252,7 @@ const LyricsComponent = memo(() => {
         partial: emptySections(), semanticPartial: emptySections(), clues: N_CLUES,
       };
     }
-    setProgress({ ...loaded, currentFound: { title: new Set(), lyrics: new Set(), artist: new Set() } });
+    setProgress({ ...loaded, hydrated: true, currentFound: { title: new Set(), lyrics: new Set(), artist: new Set() } });
     setGuessFeedback({ perfect_match: 0, partial_match: 0 });
     setIsReady(true);
     const victory = victoryFor(loaded.found);
@@ -269,18 +272,18 @@ const LyricsComponent = memo(() => {
   }, [isReady, song, index, gameMode, found, partial, clues, semanticPartial]);
 
   // Fonction pour mettre à jour les mots trouvés dans une section
-  const updateSectionFound = useCallback((wordList, currentFoundSet, currentFoundPartial, currentSemanticPartial) => {
+  const updateSectionFound = useCallback((word, wordList, currentFoundSet, currentFoundPartial, currentSemanticPartial) => {
     const newFoundIndices = [];
     const newPartial = {};
     const newSemanticPartial = {};
     
-    if (!guess) return { newFoundIndices, newPartial, newSemanticPartial };
+    if (!word) return { newFoundIndices, newPartial, newSemanticPartial };
     
     // Optimisation: vérifier seulement les mots non trouvés
     for (let i = 0; i < wordList.length; i++) {
       if (currentFoundSet.has(i)) continue;
       
-      const { match, syntaxicSim, semanticPartialMatch } = matchWord(guess, wordList[i], song?.lang);
+      const { match, syntaxicSim, semanticPartialMatch } = matchWord(word, wordList[i], song?.lang);
 
       if (match) {
         newFoundIndices.push(i);
@@ -289,84 +292,84 @@ const LyricsComponent = memo(() => {
       
       if (syntaxicSim >= 0.7) {
         if (!currentFoundPartial[i] || currentFoundPartial[i][1] < syntaxicSim) {
-          newPartial[i] = [guess, syntaxicSim.toFixed(2)];
+          newPartial[i] = [word, syntaxicSim.toFixed(2)];
         }
       }
 
       if (semanticPartialMatch) {
         if (!currentSemanticPartial[i]) {
-          newSemanticPartial[i] = guess;
+          newSemanticPartial[i] = word;
         }
       }
     }
     
     return { newFoundIndices, newPartial, newSemanticPartial };
-  }, [guess, song]);
+  }, [song]);
 
-  // Traiter la tentative actuelle
+  // Traiter la file des tentatives en attente, dans l'ordre de soumission :
+  // chaque token d'un envoi multi-mots, d'une rafale vocale ou d'une liste
+  // reçue est matché (review Copilot #14). La file n'existe qu'en mémoire :
+  // au retour du quiz ou après rechargement, aucune ancienne tentative
+  // n'est rejouée contre la progression hydratée (review Copilot #8).
   useEffect(() => {
-    if (!guess || !song) return;
+    if (!hydrated || !song || !pendingGuesses?.length) return;
+    const words = pendingGuesses;
+    patchGame({ pendingGuesses: [] });
 
-    const sections = { 
-      title, lyrics, artist 
+    const sections = { title, lyrics, artist };
+    const acc = {
+      found: { title: new Set(found.title), lyrics: new Set(found.lyrics), artist: new Set(found.artist) },
+      partial: { ...partial }, semanticPartial: { ...semanticPartial },
+      currentFound: { title: new Set(), lyrics: new Set(), artist: new Set() },
     };
-    
-    const newResults = {};
     let totalNewMatches = 0;
     let totalPartialMatches = 0;
 
-    // Traiter chaque section
-    Object.keys(sections).forEach((section) => {
-      newResults[section] = updateSectionFound(
-        sections[section],
-        found[section],
-        partial[section],
-        semanticPartial[section]
-      );
-      
-      totalNewMatches += newResults[section].newFoundIndices.length;
-      totalPartialMatches += Object.keys(newResults[section].newPartial).length + 
-                           Object.keys(newResults[section].newSemanticPartial).length;
+    words.forEach((word) => {
+      Object.keys(sections).forEach((section) => {
+        const result = updateSectionFound(
+          word, sections[section], acc.found[section],
+          acc.partial[section], acc.semanticPartial[section]
+        );
+        result.newFoundIndices.forEach((i) => {
+          acc.found[section].add(i);
+          acc.currentFound[section].add(i);
+        });
+        acc.partial[section] = { ...acc.partial[section], ...result.newPartial };
+        acc.semanticPartial[section] = { ...acc.semanticPartial[section], ...result.newSemanticPartial };
+        totalNewMatches += result.newFoundIndices.length;
+        totalPartialMatches += Object.keys(result.newPartial).length +
+                               Object.keys(result.newSemanticPartial).length;
+      });
     });
 
-    // En mode battle, envoyer les résultats aux autres joueurs
     if (gameMode === "battle" && battleState === "fighting") {
-      const newExactResults = {
-        title: newResults.title.newFoundIndices,
-        lyrics: newResults.lyrics.newFoundIndices,
-        artist: newResults.artist.newFoundIndices
-      };
-      sendToBattlePlayers(JSON.stringify({ foundWords: newExactResults }));
+      sendToBattlePlayers(JSON.stringify({ foundWords: {
+        title: [...acc.currentFound.title],
+        lyrics: [...acc.currentFound.lyrics],
+        artist: [...acc.currentFound.artist],
+      } }));
     }
 
-    const newFound = {
-      title: new Set([...found.title, ...newResults.title.newFoundIndices]),
-      lyrics: new Set([...found.lyrics, ...newResults.lyrics.newFoundIndices]),
-      artist: new Set([...found.artist, ...newResults.artist.newFoundIndices]),
-    };
     setProgress({
-      found: newFound,
-      partial: {
-        title: { ...partial.title, ...newResults.title.newPartial },
-        lyrics: { ...partial.lyrics, ...newResults.lyrics.newPartial },
-        artist: { ...partial.artist, ...newResults.artist.newPartial },
-      },
-      semanticPartial: {
-        title: { ...semanticPartial.title, ...newResults.title.newSemanticPartial },
-        lyrics: { ...semanticPartial.lyrics, ...newResults.lyrics.newSemanticPartial },
-        artist: { ...semanticPartial.artist, ...newResults.artist.newSemanticPartial },
-      },
-      currentFound: {
-        title: new Set(newResults.title.newFoundIndices),
-        lyrics: new Set(newResults.lyrics.newFoundIndices),
-        artist: new Set(newResults.artist.newFoundIndices),
-      },
+      found: acc.found, partial: acc.partial,
+      semanticPartial: acc.semanticPartial, currentFound: acc.currentFound,
     });
     setGuessFeedback({ perfect_match: totalNewMatches, partial_match: totalPartialMatches });
-    const victory = victoryFor(newFound);
+    const victory = victoryFor(acc.found);
     if (victory) setGameState(victory);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [guess]);
+  }, [pendingGuesses, hydrated, song]);
+
+  // Entrer en hardcore avec tout déjà trouvé doit déclencher la victoire
+  // hardcore, pas laisser une chanson résolue en guessing_hardcore
+  // (review Copilot #7).
+  useEffect(() => {
+    if (!hydrated || gameState !== "guessing_hardcore") return;
+    const victory = victoryFor(found);
+    if (victory) setGameState(victory);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameState, hydrated]);
 
   // Statistiques et fonctions pour les indices
   const totalLyricsAlpha = useMemo(() => 
@@ -408,9 +411,9 @@ const LyricsComponent = memo(() => {
     
     const randomIndex = filteredCandidates[Math.floor(Math.random() * filteredCandidates.length)];
     
-    setGuess(lyrics[randomIndex]);
+    submitWords([lyrics[randomIndex]], { mine: true });
     setProgress({ clues: clues - 1 });
-  }, [song, lyrics, found.lyrics, clues, title, setGuess]);
+  }, [song, lyrics, found.lyrics, clues, title, submitWords]);
 
   // Fonction pour acheter des indices
   const handleBuyClues = useCallback(() => {

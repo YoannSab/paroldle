@@ -94,10 +94,15 @@ function dailySongTransition(daily, gameState, game) {
     };
   }
   if (gameState === 'victory_hardcore' && entry?.song?.status === 'victory_normal') {
+    // Le bonus va aussi dans le score enregistré du quiz déjà complété,
+    // sinon historique et classement l'ignorent (review Copilot #13).
+    const quiz = entry.quiz && Number.isFinite(entry.quiz.score)
+      ? { ...entry.quiz, score: entry.quiz.score + 100 } : entry.quiz;
     return {
       ...daily,
       totalPoints: daily.totalPoints + 100,
-      scores: { ...daily.scores, [today]: { ...entry, song: { ...entry.song, status: 'victory_hardcore' } } },
+      scores: { ...daily.scores, [today]: { ...entry, ...(quiz ? { quiz } : {}),
+        song: { ...entry.song, status: 'victory_hardcore' } } },
     };
   }
   if (gameState === 'abandonned_normal' && entry?.song?.status !== 'abandonned') {
@@ -142,32 +147,41 @@ export function appReducer(state, action) {
     case 'INDEX_SELECTED':
       return { ...state, game: patch(state.game, action.game) };
     case 'SONG_LOADED':
-      return { ...state, game: patch(state.game, { song: action.song, isReady: true }) };
+      return { ...state, game: patch(state.game, { song: action.song, isReady: true, loadError: false }) };
     case 'SONG_LOAD_FAILED':
+      // L'échec est visible et réessayable (review Copilot #1) : on garde
+      // la sélection pour que « Réessayer » relance la même chanson.
       return { ...state, game: patch(state.game, action.clearSelection
-        ? { song: null, index: null, gameState: '', guessList: [], isReady: true }
-        : { isReady: true }) };
+        ? { song: null, index: null, gameState: '', guessList: [], pendingGuesses: [], isReady: true, loadError: true }
+        : { isReady: true, loadError: true }) };
     case 'GAME_STATE_CHANGED':
       return applyGameStateTransition(state, action.gameState);
     case 'GUESSES_ADDED': {
       const { game } = state;
-      const fresh = action.words.filter((w) => w && !game.guessList.includes(w));
-      const guessList = [...fresh.reverse(), ...game.guessList];
+      const fresh = [...new Set(action.words.filter((w) => w && !game.guessList.includes(w)))];
+      const guessList = [...[...fresh].reverse(), ...game.guessList];
+      // File des tentatives à traiter, dans l'ordre de soumission : chaque
+      // token d'un envoi multi-mots est matché, pas seulement le dernier
+      // (review Copilot #14). Non persistée : au rechargement, les anciennes
+      // tentatives ne sont pas rejouées (review Copilot #8).
+      const pendingGuesses = [...(game.pendingGuesses || []), ...fresh];
       const inProgressSongs = game.index !== null && !game.inProgressSongs.includes(game.index)
         ? [...game.inProgressSongs, game.index] : game.inProgressSongs;
       const last = action.words[action.words.length - 1] || game.guess;
       return { ...state, game: patch(game, {
-        guessList, inProgressSongs,
+        guessList, pendingGuesses, inProgressSongs,
         guess: last, lastWord: last,
         myGuess: action.mine ? last : game.myGuess,
       }) };
     }
     case 'REMOTE_GUESS': {
       const { game, multiplayer } = state;
-      const guessList = game.guessList.includes(action.word) ? game.guessList : [action.word, ...game.guessList];
+      const isNew = !game.guessList.includes(action.word);
+      const guessList = isNew ? [action.word, ...game.guessList] : game.guessList;
       return {
         ...state,
-        game: patch(game, { guessList, guess: action.word }),
+        game: patch(game, { guessList, guess: action.word,
+          pendingGuesses: isNew ? [...(game.pendingGuesses || []), action.word] : (game.pendingGuesses || []) }),
         multiplayer: patch(multiplayer, { otherPlayersInfo: {
           ...multiplayer.otherPlayersInfo,
           ...(Object.hasOwn(multiplayer.otherPlayersInfo, action.sender)
@@ -178,9 +192,12 @@ export function appReducer(state, action) {
     case 'REMOTE_GUESS_LIST': {
       const fresh = action.words.filter((w) => !state.game.guessList.includes(w));
       if (!fresh.length) return state;
+      // guessList reçu = plus récent d'abord ; la file de traitement veut
+      // l'ordre chronologique de soumission.
       return { ...state, game: patch(state.game, {
         guessList: [...fresh, ...state.game.guessList],
-        guess: fresh[fresh.length - 1],
+        pendingGuesses: [...(state.game.pendingGuesses || []), ...[...fresh].reverse()],
+        guess: fresh[0],
       }) };
     }
     case 'OTHER_PLAYER_FOUND_WORDS': {
@@ -212,10 +229,19 @@ export function appReducer(state, action) {
       }
       return { ...state, daily };
     }
-    case 'DAY_ROLLED_OVER':
-      return { ...state, daily: patch(state.daily, {
+    case 'DAY_ROLLED_OVER': {
+      // Nouvelle journée : la partie daily de la veille ne doit pas continuer
+      // à recevoir points et résultats (review Copilot #12).
+      const daily = patch(state.daily, {
         date: action.date, index: null, view: 'song', totalPoints: action.totalPoints || 0,
-      }) };
+      });
+      const game = state.game.mode === 'daily'
+        ? patch(state.game, { index: null, song: null, gameState: 'guessing_normal',
+            guessList: [], pendingGuesses: [], guess: '', lastWord: '',
+            isReady: false, loadError: false, showAllSong: false })
+        : state.game;
+      return { ...state, daily, game };
+    }
     default:
       return state;
   }

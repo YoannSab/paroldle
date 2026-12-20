@@ -18,16 +18,29 @@ function splitTranscriptWords(transcript, lang) {
   });
 }
 
+// Ne soumettre que les résultats finalisés, chacun une seule fois : un
+// résultat intermédiaire peut être corrigé sans gagner de mot (« rain »
+// devient « brain »), et compter les mots perdait cette correction
+// (review Copilot #10). Les mots répétés restent envoyés à chaque
+// occurrence finalisée.
+export function finalWordsFromResults(results, resultIndex, sentIndexes, lang) {
+  const words = [];
+  for (let i = resultIndex; i < results.length; i++) {
+    if (!results[i].isFinal || sentIndexes.has(i)) continue;
+    sentIndexes.add(i);
+    words.push(...splitTranscriptWords(results[i][0].transcript, lang));
+  }
+  return words;
+}
+
 const useVoiceRecognition = ({ onResult, lang }) => {
   const recognitionRef = useRef(null);
   const [isListening, setIsListening] = useState(false);
   // Intention de l'utilisateur, distincte de l'état réel du moteur :
   // permet de redémarrer après un arrêt automatique sans boucle d'erreurs.
   const wantListeningRef = useRef(false);
-  // Nombre de mots déjà envoyés par index de résultat : un mot répété
-  // (refrain) est envoyé à chaque occurrence, contrairement à une
-  // déduplication par valeur.
-  const sentWordCountsRef = useRef({});
+  // Index des résultats déjà soumis (finalisés uniquement).
+  const sentIndexesRef = useRef(new Set());
   // Callback toujours à jour sans recréer l'instance SpeechRecognition.
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
@@ -43,14 +56,8 @@ const useVoiceRecognition = ({ onResult, lang }) => {
     recognitionRef.current = recognition;
 
     recognition.onresult = (event) => {
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const words = splitTranscriptWords(event.results[i][0].transcript, recognition.lang);
-        const alreadySent = sentWordCountsRef.current[i] || 0;
-        if (words.length > alreadySent) {
-          words.slice(alreadySent).forEach((word) => onResultRef.current(word));
-          sentWordCountsRef.current[i] = words.length;
-        }
-      }
+      finalWordsFromResults(event.results, event.resultIndex, sentIndexesRef.current, recognition.lang)
+        .forEach((word) => onResultRef.current(word));
     };
 
     recognition.onerror = (event) => {
@@ -64,7 +71,7 @@ const useVoiceRecognition = ({ onResult, lang }) => {
     };
 
     recognition.onend = () => {
-      sentWordCountsRef.current = {};
+      sentIndexesRef.current = new Set();
       if (wantListeningRef.current) {
         try {
           recognition.start();
@@ -101,7 +108,7 @@ const useVoiceRecognition = ({ onResult, lang }) => {
     const recognition = recognitionRef.current;
     if (!recognition) return;
     if (!wantListeningRef.current) {
-      sentWordCountsRef.current = {};
+      sentIndexesRef.current = new Set();
       wantListeningRef.current = true;
       try {
         recognition.start();
@@ -120,7 +127,7 @@ const useVoiceRecognition = ({ onResult, lang }) => {
         // déjà arrêté
       }
       setIsListening(false);
-      sentWordCountsRef.current = {};
+      sentIndexesRef.current = new Set();
     }
   }, []);
 

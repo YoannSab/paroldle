@@ -14,6 +14,19 @@ import { createInitialState, loadModeSlice, loadSongSlice, persistState } from '
 // d'une lecture localStorage hors reducer (sélection de chanson/mode,
 // envoi PeerJS, message RTC entrant). Tout le reste passe par dispatch.
 
+// foundWords voyage en tableaux d'indices numériques de tokens (voir
+// LyricsComponent, envoi battle), pas en chaînes : valider des chaînes
+// rejetait tous les messages légitimes (review Copilot #11).
+export const isBoundedIndexArray = (value, maxItems) =>
+  Array.isArray(value) && value.length <= maxItems &&
+  value.every((item) => Number.isInteger(item) && item >= 0 && item <= 100000);
+
+export const isValidFoundWords = (foundWords) =>
+  !!foundWords && typeof foundWords === 'object' && !Array.isArray(foundWords) &&
+  isBoundedIndexArray(foundWords.title || [], 100) &&
+  isBoundedIndexArray(foundWords.artist || [], 100) &&
+  isBoundedIndexArray(foundWords.lyrics || [], 1000);
+
 const AppStateContext = createContext(null);
 const AppDispatchContext = createContext(null);
 const AppActionsContext = createContext(null);
@@ -48,7 +61,7 @@ export function AppStateProvider({ children }) {
 
     const submitWords = (words, { mine = false, broadcast = false } = {}) => {
       const { game: g, multiplayer: m } = stateRef.current;
-      const fresh = words.filter((w) => w && w !== g.guess);
+      const fresh = words.filter((w) => w);
       if (!fresh.length || !g.gameState.startsWith('guessing')) return;
       dispatch({ type: 'GUESSES_ADDED', words: fresh, mine });
       if (broadcast && m.isConnected && g.mode !== 'battle' && m.sendToPlayers) {
@@ -113,10 +126,7 @@ export function AppStateProvider({ children }) {
           dispatch({ type: 'GAME_STATE_CHANGED', gameState: `defeat_normal_${sender}` });
         } else if (jsonData.wantsTie === true && !m.wantsTie) {
           dispatch({ type: 'MULTIPLAYER_PATCH', changes: { tieRequestOpen: true } });
-        } else if (jsonData.foundWords && typeof jsonData.foundWords === 'object' &&
-                   isBoundedStringArray(jsonData.foundWords.title || [], 100, 100) &&
-                   isBoundedStringArray(jsonData.foundWords.artist || [], 100, 100) &&
-                   isBoundedStringArray(jsonData.foundWords.lyrics || [], 1000, 100)) {
+        } else if (isValidFoundWords(jsonData.foundWords)) {
           dispatch({ type: 'OTHER_PLAYER_FOUND_WORDS', sender, foundWords: jsonData.foundWords });
         } else if (typeof jsonData.guess === 'string' && jsonData.guess.length <= 100) {
           if (jsonData.index === g.index && g.mode !== 'battle') {

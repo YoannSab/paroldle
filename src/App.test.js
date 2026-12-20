@@ -4,6 +4,9 @@ import { stringToList, matchWord, isAlphanumeric } from './lyricsUtils';
 import { isValidRoomId, isValidPlayerName } from './utils/validation';
 import { appReducer } from './state/appReducer';
 import { resources } from './i18n';
+import { isValidFoundWords } from './state/AppStateContext';
+import { computeDailyStats } from './utils/dailyStats';
+import { finalWordsFromResults } from './hooks/useVoiceRecognition';
 
 describe('getRandomYears', () => {
   const currentYear = new Date().getFullYear();
@@ -231,5 +234,81 @@ describe('appReducer — Daily (régression : points du jour qui disparaissent)'
     expect(next.game.guessList).toEqual(['nouveau', 'déjà']);
     expect(next.game.inProgressSongs).toContain(7);
     expect(next.game.guess).toBe('déjà');
+  });
+});
+
+
+describe('review Copilot PR #6 — correctifs', () => {
+  const baseState = (overrides = {}) => ({
+    game: {
+      mode: 'daily', index: 7, song: { title: 'Titre', author: 'Artiste' },
+      gameState: 'guessing_normal', guessList: [], pendingGuesses: [],
+      foundSongs: {}, inProgressSongs: [], trophies: 0, ...overrides.game,
+    },
+    daily: { date: '2026-12-13', index: 7, scores: {}, view: 'song', totalPoints: 0, ...overrides.daily },
+    multiplayer: { otherPlayersInfo: {}, playerName: 'Yoann', wantsTie: false, ...overrides.multiplayer },
+    ui: { showVictory: false, showHardcorePrompt: false, ...overrides.ui },
+  });
+
+  test('#14 multi-mots : chaque token entre dans la file de traitement, dans l’ordre', () => {
+    const next = appReducer(baseState(), { type: 'GUESSES_ADDED', words: ['shake', 'it', 'off', 'it'], mine: true });
+    expect(next.game.pendingGuesses).toEqual(['shake', 'it', 'off']);
+    expect(next.game.guessList).toEqual(['off', 'it', 'shake']);
+    const remote = appReducer(baseState(), { type: 'REMOTE_GUESS_LIST', words: ['off', 'it', 'shake'] });
+    expect(remote.game.pendingGuesses).toEqual(['shake', 'it', 'off']);
+  });
+
+  test('#13 bonus hardcore aussi dans le score enregistré du quiz complété', () => {
+    let state = appReducer(baseState(), { type: 'GAME_STATE_CHANGED', gameState: 'victory_normal' });
+    state = appReducer(state, { type: 'QUIZ_ANSWERED', points: 50, completed: true });
+    const before = state.daily.scores['2026-12-13'].quiz.score;
+    state = appReducer(state, { type: 'GAME_STATE_CHANGED', gameState: 'guessing_hardcore' });
+    state = appReducer(state, { type: 'GAME_STATE_CHANGED', gameState: 'victory_hardcore' });
+    expect(state.daily.scores['2026-12-13'].quiz.score).toBe(before + 100);
+  });
+
+  test('#12 bascule de jour : la partie daily de la veille est réinitialisée', () => {
+    const state = baseState({ game: { guessList: ['mot'], pendingGuesses: ['mot'] } });
+    const next = appReducer(state, { type: 'DAY_ROLLED_OVER', date: '2026-12-14' });
+    expect(next.daily.date).toBe('2026-12-14');
+    expect(next.game).toMatchObject({ index: null, song: null, guessList: [], pendingGuesses: [] });
+  });
+
+  test('#1 échec de chargement visible, sélection conservée pour réessayer', () => {
+    const next = appReducer(baseState(), { type: 'SONG_LOAD_FAILED' });
+    expect(next.game.loadError).toBe(true);
+    expect(next.game.index).toBe(7);
+    const loaded = appReducer(next, { type: 'SONG_LOADED', song: { title: 'T', author: 'A' } });
+    expect(loaded.game.loadError).toBe(false);
+  });
+
+  test('#11 foundWords : indices numériques acceptés, chaînes et abus rejetés', () => {
+    expect(isValidFoundWords({ title: [0, 2], artist: [], lyrics: [1, 5, 9] })).toBe(true);
+    expect(isValidFoundWords({ title: ['mot'], artist: [], lyrics: [] })).toBe(false);
+    expect(isValidFoundWords({ title: [-1], artist: [], lyrics: [] })).toBe(false);
+    expect(isValidFoundWords({ title: [1.5], artist: [], lyrics: [] })).toBe(false);
+    expect(isValidFoundWords({ lyrics: Array(1001).fill(0) })).toBe(false);
+    expect(isValidFoundWords(null)).toBe(false);
+  });
+
+  test('#9 dates invalides importées ignorées par les statistiques', () => {
+    const stats = computeDailyStats({
+      'not-a-date': { quiz: { score: 999 } },
+      '2026-02-30': { quiz: { score: 999 } },
+      '2026-12-12': { song: { nGuesses: 10 }, quiz: { score: 100 } },
+      '2026-12-13': { song: { nGuesses: 20 }, quiz: { score: 200 } },
+    });
+    expect(stats.totalDays).toBe(2);
+    expect(stats.maxStreak).toBe(2);
+    expect(stats.maxScore).toBe(200);
+  });
+
+  test('#10 voix : correction finalisée sans mot en plus soumise une fois', () => {
+    const sent = new Set();
+    const interim = [{ isFinal: false, 0: { transcript: 'rain' } }];
+    expect(finalWordsFromResults(interim, 0, sent, 'en-US')).toEqual([]);
+    const corrected = [{ isFinal: true, 0: { transcript: 'brain' } }];
+    expect(finalWordsFromResults(corrected, 0, sent, 'en-US')).toEqual(['brain']);
+    expect(finalWordsFromResults(corrected, 0, sent, 'en-US')).toEqual([]);
   });
 });

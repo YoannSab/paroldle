@@ -17,7 +17,7 @@ import {
   AlertIcon,
   Box,
 } from '@chakra-ui/react';
-import { ref, set, get, onChildAdded, onChildChanged, onChildRemoved, remove, onValue, update, onDisconnect} from "firebase/database";
+import { ref, get, onChildAdded, onChildChanged, onChildRemoved, remove, onValue, update, onDisconnect, runTransaction } from "firebase/database";
 import { database } from '../firebase';
 import { useToast } from "@chakra-ui/react";
 import Peer from 'peerjs';
@@ -220,6 +220,9 @@ const FirebaseSignalingModal = memo(() => {
     }
 
     if (isConnected && isValidRoomId(roomId) && isValidPlayerName(playerName)) {
+      if (presenceRef.current) {
+        presenceRef.current.data = { ...presenceRef.current.data, profilePicture: selectedImage };
+      }
       update(ref(database, `rooms/${roomId}/players/${playerName}`), {
         profilePicture: selectedImage,
       }).catch((error) => console.error("Error updating profile picture", error));
@@ -262,12 +265,15 @@ const FirebaseSignalingModal = memo(() => {
     const presence = presenceRef.current;
     if (!presence || presence.roomId !== roomId || presence.playerName !== playerName) return;
 
-    update(ref(database, `rooms/${roomId}/players/${playerName}`), {
+    const presenceData = {
       name: playerName,
       peerId: myPeerId,
       gameMode: gameMode || null,
       song: song ? { index: song.index, style: song.style } : null,
-    }).catch((error) => console.error("Error updating player presence", error));
+    };
+    presence.data = { ...presence.data, ...presenceData };
+    update(ref(database, `rooms/${roomId}/players/${playerName}`), presenceData)
+      .catch((error) => console.error("Error updating player presence", error));
   }, [gameMode, song, roomId, playerName, myPeerId]);
 
   // Initialisation de PeerJS
@@ -393,6 +399,29 @@ const FirebaseSignalingModal = memo(() => {
     roomListenersRef.current = [];
   }, []);
 
+  // Après une coupure temporaire, onDisconnect a supprimé notre présence
+  // côté serveur : à la reconnexion, la republier et réarmer le handler,
+  // sinon on reste invisible et incapable de rejoindre (review Copilot #4).
+  useEffect(() => {
+    const connectedRef = ref(database, '.info/connected');
+    const unsubscribe = onValue(connectedRef, (snapshot) => {
+      if (snapshot.val() !== true) return;
+      const presence = presenceRef.current;
+      if (!presence) return;
+      const myPlayerRef = ref(database, `rooms/${presence.roomId}/players/${presence.playerName}`);
+      onDisconnect(myPlayerRef).remove()
+        .then(() => update(myPlayerRef, presence.data))
+        .catch((error) => {
+          console.error("Error restoring presence after reconnect", error);
+          // Libérer l'état local pour pouvoir rejoindre à nouveau.
+          presenceRef.current = null;
+          setStatus("multiplayer.status.disconnected");
+          setError(t("multiplayer.errors.couldNotJoin"));
+        });
+    });
+    return () => unsubscribe();
+  }, [setStatus, setError, t]);
+
   // Rejoindre une salle
   const joinRoom = useCallback(async () => {
     const roomIdLocal = roomInput.trim();
@@ -423,27 +452,38 @@ const FirebaseSignalingModal = memo(() => {
       // effets de synchronisation écrasaient le joueur existant.
       const playersSnapshot = await get(ref(database, `rooms/${roomIdLocal}/players`));
       const playersData = playersSnapshot.exists() ? (playersSnapshot.val() || {}) : {};
-      const isNameTaken = Object.keys(playersData).some((name) => name === playerNameLocal) ||
-        Object.values(playersData).some((player) => player && player.name === playerNameLocal);
-      if (isNameTaken) {
+      // Nom porté par un autre nœud (données héritées) : refus immédiat.
+      // Le cas normal, même clé, est tranché atomiquement plus bas.
+      const isNameTakenElsewhere = Object.entries(playersData)
+        .some(([name, player]) => name !== playerNameLocal && player && player.name === playerNameLocal);
+      if (isNameTakenElsewhere) {
         setError(t("multiplayer.errors.nameTaken"));
         return;
       }
 
-      // Enregistrer notre présence, avec suppression automatique en cas
-      // de fermeture d'onglet, crash ou perte de réseau.
       const myPlayerRef = ref(database, `rooms/${roomIdLocal}/players/${playerNameLocal}`);
-      await set(myPlayerRef, {
+      const playerData = {
         name: playerNameLocal,
         peerId: myPeerId,
         gameMode: latestRef.current.gameMode || null,
         song: song ? { index: song.index, style: song.style } : null,
         profilePicture: selectedImage || "pdp1",
-      });
-      onDisconnect(myPlayerRef).remove().catch((error) =>
-        console.error("Error registering onDisconnect", error));
+      };
+      // Enregistrer la suppression automatique AVANT de publier la
+      // présence : une coupure entre les deux laissait un joueur fantôme
+      // sans handler (review Copilot #5). Échec = on ne rejoint pas.
+      await onDisconnect(myPlayerRef).remove();
+      // Réservation atomique du nœud joueur : deux jonctions simultanées
+      // sous le même nom ne peuvent plus s'écraser (review Copilot #3).
+      const claim = await runTransaction(myPlayerRef, (current) =>
+        (current === null ? playerData : undefined));
+      if (!claim.committed) {
+        await onDisconnect(myPlayerRef).cancel().catch(() => {});
+        setError(t("multiplayer.errors.nameTaken"));
+        return;
+      }
 
-      presenceRef.current = { roomId: roomIdLocal, playerName: playerNameLocal };
+      presenceRef.current = { roomId: roomIdLocal, playerName: playerNameLocal, data: playerData };
       setRoomId(roomIdLocal);
       setPlayerName(playerNameLocal);
       setStatus("multiplayer.status.connectedWaiting");

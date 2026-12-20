@@ -31,7 +31,7 @@ export function loadModeSlice(mode, dailyIndex) {
 }
 
 export function loadSongSlice(mode, index) {
-  if (index === null || index === undefined) return { guessList: [], gameState: mode === 'NOPLP' ? 'guessing_hardcore' : 'guessing_normal' };
+  if (index === null || index === undefined) return { guessList: [], pendingGuesses: [], loadError: false, gameState: mode === 'NOPLP' ? 'guessing_hardcore' : 'guessing_normal' };
   const storedGameState = getLocalStorageItem(`paroldle_${mode}_gameState_${index}`);
   return {
     guessList: asArray(getLocalStorageItem(`paroldle_${mode}_guessList_${index}`, []))
@@ -39,7 +39,7 @@ export function loadSongSlice(mode, index) {
     gameState: typeof storedGameState === 'string' && storedGameState
       ? storedGameState
       : (mode === 'NOPLP' ? 'guessing_hardcore' : 'guessing_normal'),
-    showAllSong: false, guess: '', lastWord: '', song: null, isReady: false,
+    showAllSong: false, guess: '', lastWord: '', song: null, isReady: false, pendingGuesses: [], loadError: false,
   };
 }
 
@@ -57,7 +57,7 @@ export function createInitialState() {
   return {
     game: {
       mode, index: null, song: null, gameState: '', guess: '', lastWord: '', myGuess: '',
-      guessList: [], guessFeedback: {}, foundSongs: {}, inProgressSongs: [],
+      guessList: [], pendingGuesses: [], loadError: false, guessFeedback: {}, foundSongs: {}, inProgressSongs: [],
       trophies: asInt(getLocalStorageItem('paroldle_trophies')) || 0,
       isReady: false, showAllSong: false,
       ...loadModeSlice(mode, dailyIndex),
