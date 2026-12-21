@@ -1,31 +1,27 @@
 import { memo, useMemo } from 'react';
 import { Box, Heading, Progress, Grid, Tag, Tooltip, Text } from '@chakra-ui/react';
 import { AddIcon, MinusIcon } from '@chakra-ui/icons';
-import { styleEmojis } from '../constants';
+import { styleEmojis, styleLabelKeys } from '../constants';
 import { useTranslation } from 'react-i18next';
 import useColors from '../hooks/useColors';
 import { useBreakpointValue } from '@chakra-ui/react';
+import { useAppState, useAppActions } from '../state/AppStateContext';
 
 // Composant de titre mémorisé
 const StyleHeading = memo(({ style }) => {
   const { t } = useTranslation();
   return (
     <Heading size={["sm", "md"]} mb={2}>
-      {t(style) + ' ' + (styleEmojis[style] || '')}
+      {(styleLabelKeys[style] ? t(styleLabelKeys[style]) : style) + ' ' + (styleEmojis[style] || '')}
     </Heading>
   );
 });
 
 // Composant de tag de chanson mémorisé
-const SongTag = memo(({ 
-  song, 
-  index, 
-  number, 
-  foundSongs, 
-  inProgressSongs, 
-  tooltipLabel, 
-  setIndex 
-}) => {
+const SongTag = memo(({ song, number, tooltipLabel }) => {
+  const { game } = useAppState();
+  const { selectIndex } = useAppActions();
+  const { index, foundSongs, inProgressSongs } = game;
   // Déterminer le style du tag en fonction de l'état de la chanson
   const { bg, hover } = useMemo(() => {
     let bg, hover;
@@ -65,13 +61,18 @@ const SongTag = memo(({
   const handleClick = (e) => {
     e.stopPropagation();
     if (song.isAvailable) {
-      setIndex(song.index);
+      selectIndex(song.index);
     }
   };
 
   return (
     <Tooltip label={tooltipLabel} hasArrow>
       <Tag
+        as="button"
+        type="button"
+        disabled={!song.isAvailable}
+        aria-label={tooltipLabel}
+        aria-current={song.index === index ? 'true' : undefined}
         size={["sm", "md"]}
         variant="solid"
         cursor={song.isAvailable ? 'pointer' : 'not-allowed'}
@@ -98,6 +99,10 @@ const ExpandButton = memo(({ isExpanded, toggleGroup, style, colors }) => (
     cursor="pointer"
   >
     <Box
+      as="button"
+      type="button"
+      aria-label={style}
+      aria-expanded={isExpanded}
       bg={colors.buttonBg}
       borderRadius="full"
       boxShadow="md"
@@ -116,20 +121,17 @@ const ExpandButton = memo(({ isExpanded, toggleGroup, style, colors }) => (
 ));
 
 // Groupe de chansons avec son contenu
-const SongGroup = memo(({ 
-  style, 
-  songs, 
-  currentTier, 
-  foundSongs, 
-  expandedStyles, 
-  toggleGroup, 
-  getRequirementsForSong, 
-  setIndex, 
-  index, 
-  inProgressSongs,
+const SongGroup = memo(({
+  style,
+  songs,
+  currentTier,
+  expandedStyles,
+  toggleGroup,
+  getRequirementsForSong,
   currentTierPerStyle,
   colors
 }) => {
+  const { game: { foundSongs } } = useAppState();
   const { t } = useTranslation();
   
   // Nombre d'éléments par ligne selon la taille d'écran
@@ -190,25 +192,21 @@ const SongGroup = memo(({
                 ? (Object.hasOwn(foundSongs, song.index)
                   ? `${song.title} - ${song.author}`
                   : '')
-                : `${t("You need")} ${missingTrophies > 0
-                  ? `${missingTrophies} ${missingTrophies > 1 ? t("trophies") : t("trophy")}`
+                : `${t("songs.unlock.youNeed")} ${missingTrophies > 0
+                  ? `${missingTrophies} ${missingTrophies > 1 ? t("songs.unlock.trophies") : t("songs.unlock.trophy")}`
                   : ''
-                }${missingTrophies > 0 && missingSongs > 0 ? ` ${t("and")}  ` : ''
+                }${missingTrophies > 0 && missingSongs > 0 ? ` ${t("songs.unlock.and")}  ` : ''
                 }${missingSongs > 0
-                  ? `${missingSongs} ${t("song")}${missingSongs > 1 ? 's' : ''} (${song.style})`
+                  ? `${missingSongs} ${t("songs.unlock.song")}${missingSongs > 1 ? 's' : ''} (${song.style})`
                   : ''
-                } ${t("to unlock")}`;
+                } ${t("songs.unlock.toUnlock")}`;
 
               return (
                 <SongTag
                   key={song.index}
                   song={song}
-                  index={index}
                   number={idx + 1}
-                  foundSongs={foundSongs}
-                  inProgressSongs={inProgressSongs}
                   tooltipLabel={tooltipLabel}
-                  setIndex={setIndex}
                 />
               );
             })}
@@ -230,16 +228,12 @@ const SongGroup = memo(({
 
 // Composant principal SongsDisplay
 const SongsDisplay = memo(({
-  index,
   groupedSongs,
   currentTierPerStyle,
-  foundSongs,
   toggleGroup,
   expandedStyles,
-  setIndex,
   getRequirementsForSong,
-  progressValue,
-  inProgressSongs
+  progressValue
 }) => {
   const colors = useColors();
   const { t } = useTranslation();
@@ -247,7 +241,7 @@ const SongsDisplay = memo(({
   return (
     <Box bg={colors.lyricsBg} p={[4, 4]} borderRadius="3xl" boxShadow="md">
       <Heading fontSize={["xl", "3xl"]} mb={4} textAlign="center">
-        {t("Songs")}
+        {t("songs.title")}
       </Heading>
       
       <Progress
@@ -259,7 +253,7 @@ const SongsDisplay = memo(({
       />
       
       {Object.keys(groupedSongs).length === 0 ? (
-        <Text>{t("No songs found.")}</Text>
+        <Text>{t("songs.noneFound")}</Text>
       ) : (
         Object.entries(groupedSongs).map(([style, songs]) => (
           <SongGroup
@@ -267,13 +261,9 @@ const SongsDisplay = memo(({
             style={style}
             songs={songs}
             currentTier={currentTierPerStyle[style]?.unlockedTier || 0}
-            foundSongs={foundSongs}
             expandedStyles={expandedStyles}
             toggleGroup={toggleGroup}
             getRequirementsForSong={getRequirementsForSong}
-            setIndex={setIndex}
-            index={index}
-            inProgressSongs={inProgressSongs}
             colors={colors}
             currentTierPerStyle={currentTierPerStyle}
           />

@@ -12,92 +12,9 @@ import {
 import Sidebar from './Sidebar';
 import useColors from '../hooks/useColors';
 
-const MobileSidebar = memo(({
-    index,
-    guessList,
-    setIndex,
-    foundSongs,
-    trophies,
-    setGameMode,
-    gameMode,
-    sideBarLoading,
-    setSideBarLoading,
-    inProgressSongs,
-    isConnected,
-    roomPlayers,
-    otherPlayersInfo,
-    setOtherPlayersInfo,
-    setRtcModalOpen,
-    playerName,
-    sendGuessListCallback,
-    setIsReady,
-    battleState,
-    setBattleState,
-    myGuess,
-    battleStartTime,
-    setBattleStartTime,
-    fightIndex,
-    setFightIndex,
-    gameState,
-    setWantsTie,
-    roomId,
-    selectedImage,
-    setGameState,
-    dailyIndex,
-    dailyScores,
-    setDailySongOrQuiz,
-    dailyTotalPoints,
-}) => {
+const MobileSidebar = memo(() => {
     const { isOpen, onOpen, onClose } = useDisclosure();
     const colors = useColors();
-    console.log('MobileSidebar Rerendered');
-    
-    // Mémoriser les props pour Sidebar afin d'éviter la recréation à chaque render
-    const sidebarProps = useMemo(() => ({
-        index,
-        guessList,
-        setIndex,
-        foundSongs,
-        trophies,
-        setGameMode,
-        gameMode,
-        sideBarLoading,
-        setSideBarLoading,
-        inProgressSongs,
-        isConnected,
-        roomPlayers,
-        otherPlayersInfo,
-        setOtherPlayersInfo,
-        setRtcModalOpen,
-        playerName,
-        sendGuessListCallback,
-        setIsReady,
-        battleState,
-        setBattleState,
-        guess: myGuess,
-        battleStartTime,
-        setBattleStartTime,
-        fightIndex,
-        setFightIndex,
-        gameState,
-        setWantsTie,
-        roomId,
-        selectedImage,
-        setGameState,
-        dailyIndex,
-        dailyScores,
-        setDailySongOrQuiz,
-        dailyTotalPoints,
-        isMobile: true
-    }), [
-        index, guessList, setIndex, foundSongs, trophies, setGameMode, gameMode,
-        sideBarLoading, setSideBarLoading, inProgressSongs, isConnected, roomPlayers,
-        otherPlayersInfo, setOtherPlayersInfo, setRtcModalOpen, playerName,
-        sendGuessListCallback, setIsReady, battleState, setBattleState, myGuess,
-        battleStartTime, setBattleStartTime, fightIndex, setFightIndex, gameState,
-        setWantsTie, roomId, selectedImage, setGameState, dailyIndex, dailyScores,
-        setDailySongOrQuiz, dailyTotalPoints
-    ]);
     
     // Styles mémorisés pour le bouton
     const buttonStyles = useMemo(() => ({
@@ -132,7 +49,7 @@ const MobileSidebar = memo(({
                     >
                         <DrawerCloseButton />
                         <DrawerBody bgColor={colors.primary} pb={10} px={2}>
-                            <Sidebar {...sidebarProps} />
+                            <Sidebar />
                         </DrawerBody>
                     </DrawerContent>
                 </DrawerOverlay>

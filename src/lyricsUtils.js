@@ -1,11 +1,39 @@
 // lyricsUtils.js
-import { word_to_lemme } from './word_to_lemme_thresh_1.js';
-import { french_synonyms } from './french_synonyms.js';
+// Les dictionnaires de lemmes et synonymes (~13 Mo à eux deux) sont chargés
+// en import dynamique : ils ne font plus partie du bundle initial.
+// En attendant leur chargement, matchWord fonctionne en mode dégradé
+// (égalité, accents et similarité syntaxique, sans lemmes ni synonymes).
+let word_to_lemme = {};
+let french_synonyms = {};
+let dictionariesPromise = null;
+
+export const loadDictionaries = () => {
+  if (!dictionariesPromise) {
+    dictionariesPromise = Promise.all([
+      import('./word_to_lemme_thresh_1.js'),
+      import('./french_synonyms.js'),
+    ]).then(([lemmeModule, synonymsModule]) => {
+      word_to_lemme = lemmeModule.word_to_lemme || {};
+      french_synonyms = synonymsModule.french_synonyms || {};
+    }).catch((error) => {
+      console.error("Erreur lors du chargement des dictionnaires", error);
+      dictionariesPromise = null;
+    });
+  }
+  return dictionariesPromise;
+};
+
+if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'test') {
+  loadDictionaries();
+}
+
+// Apostrophe typographique normalisée en apostrophe droite, partout.
+const normalizeApostrophes = (text) => text.replace(/[\u2019\u02BC]/g, "'");
 /**
  * Transforme un texte en une liste de tokens (mots, ponctuation et retours à la ligne).
  */
 export const stringToList = (text, lang) => {
-  return text
+  return normalizeApostrophes(text)
     .replace(/\n+/g, "\n")
     .split(/\r?\n/)
     .map((line) => {
@@ -146,8 +174,8 @@ export function similarity(a, b) {
  * @returns {boolean} - true si le mot est considéré comme un match parfait.
  */
 export const matchWord = (guess, word, lang) => {
-  const guessLower = guess.toLowerCase();
-  const wordLower = word.toLowerCase();
+  const guessLower = normalizeApostrophes(guess.toLowerCase());
+  const wordLower = normalizeApostrophes(word.toLowerCase());
   const guessNoAccent = removeDiacritics(guessLower);
   const wordNoAccent = removeDiacritics(wordLower);
 

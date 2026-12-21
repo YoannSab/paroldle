@@ -15,6 +15,7 @@ import {
 import { FaMusic, FaUpload, FaTrophy, FaSkull, FaBalanceScale } from 'react-icons/fa';
 import useColors from '../hooks/useColors';
 import { useTranslation } from 'react-i18next';
+import { useAppState, useAppActions } from '../state/AppStateContext';
 
 // Sous-composants mémorisés pour optimiser les performances
 const PlayerStats = memo(({ victories, defeats, ties, iconSize }) => (
@@ -59,16 +60,23 @@ const PlayerAvatar = memo(({ player, playerGameInfo, playerImage, status }) => (
   </HStack>
 ));
 
-const PlayerButtons = memo(({ player, gameMode, index, otherPlayersInfo, handleOnClick, sendGuessListCallback, t }) => (
+const PlayerButtons = memo(({ player, handleOnClick, t }) => {
+  const { game, multiplayer } = useAppState();
+  const { sendGuessList } = useAppActions();
+  const gameMode = game.mode;
+  const index = game.index;
+  const { otherPlayersInfo } = multiplayer;
+  return (
   <HStack spacing={[1, 1.5, 2]}>
-    <Tooltip label={t("Send guess list")} fontSize={["xs", "sm"]} hasArrow>
+    <Tooltip label={t("multiplayer.sendGuessList")} fontSize={["xs", "sm"]} hasArrow>
       <IconButton
+        aria-label={t("multiplayer.sendGuessList")}
         icon={<FaUpload />}
         variant="ghost"
         colorScheme="blue"
         size={["xs", "sm"]}
         _hover={{ transform: "scale(1.1)" }}
-        onClick={() => sendGuessListCallback(player)}
+        onClick={() => sendGuessList(player)}
       />
     </Tooltip>
     <Tooltip
@@ -76,13 +84,14 @@ const PlayerButtons = memo(({ player, gameMode, index, otherPlayersInfo, handleO
         !otherPlayersInfo[player]?.song ||
           (gameMode === otherPlayersInfo[player]?.gameMode &&
             index === otherPlayersInfo[player]?.song?.index)
-          ? t("")
-          : `${t("Go to mode:")} ${otherPlayersInfo[player]?.gameMode} -> ${t("Index:")} ${otherPlayersInfo[player]?.song?.index}`
+          ? ""
+          : t("multiplayer.goToModeTooltip", { mode: remoteModeLabel(t, otherPlayersInfo[player]?.gameMode), index: otherPlayersInfo[player]?.song?.index })
       }
       fontSize={["xs", "sm"]}
       hasArrow
     >
       <IconButton
+        aria-label={t("multiplayer.goToModeLabel")}
         disabled={
           !otherPlayersInfo[player]?.song ||
           (gameMode === otherPlayersInfo[player]?.gameMode &&
@@ -96,7 +105,32 @@ const PlayerButtons = memo(({ player, gameMode, index, otherPlayersInfo, handleO
       />
     </Tooltip>
   </HStack>
-));
+  );
+});
+
+// État de combat (valeur locale ou distante) -> clé i18n ; inconnu = affiché tel quel.
+const BATTLE_STATE_KEYS = {
+  waiting: "battle.state.waiting",
+  ready: "battle.state.ready",
+  not_participating: "battle.state.notParticipating",
+  fighting: "battle.state.fighting",
+  victory: "battle.state.victory",
+  defeat: "battle.state.defeat",
+  tie: "battle.state.tie",
+};
+
+// Mode distant (valeur non fiable) -> clé i18n, pour les 4 modes du jeu.
+// Libellés courts cohérents avec les onglets de la Sidebar ; classic garde
+// sa forme minuscule historique. Valeur inconnue = affichée telle quelle.
+const REMOTE_MODE_KEYS = {
+  daily: "modes.dailyShort",
+  classic: "modes.classicLower",
+  NOPLP: "modes.noplpShort",
+  battle: "modes.battleShort",
+};
+
+const remoteModeLabel = (t, gameMode) =>
+  REMOTE_MODE_KEYS[gameMode] ? t(REMOTE_MODE_KEYS[gameMode]) : gameMode;
 
 const PlayerBattleStatus = memo(({ battleState, t }) => (
   <Badge
@@ -113,26 +147,19 @@ const PlayerBattleStatus = memo(({ battleState, t }) => (
     py={[0.5, 0.75, 1]}
     fontSize={["2xs", "sm", "md"]}
   >
-    {t(battleState || "waiting")}
+    {BATTLE_STATE_KEYS[battleState || "waiting"] ? t(BATTLE_STATE_KEYS[battleState || "waiting"]) : battleState}
   </Badge>
 ));
 
 // Composant principal
-const MultiplayerPanel = memo(({
-  players,
-  playerName,
-  otherPlayersInfo,
-  sendGuessListCallback,
-  gameMode,
-  setGameMode,
-  setIndex,
-  index,
-  guess,
-  battleState,
-  foundSongs,
-  roomId,
-  selectedImage
-}) => {
+const MultiplayerPanel = memo(() => {
+  const { game, multiplayer } = useAppState();
+  const { selectIndex, selectMode } = useAppActions();
+  const players = multiplayer.roomPlayers;
+  const { playerName, otherPlayersInfo, battleState, roomId, selectedImage } = multiplayer;
+  const gameMode = game.mode;
+  const { index, foundSongs } = game;
+  const guess = game.myGuess;
   const colors = useColors();
   const { t } = useTranslation();
 
@@ -144,9 +171,9 @@ const MultiplayerPanel = memo(({
       return;
     }
 
-    setGameMode(otherPlayersInfo[player].gameMode);
-    setIndex(otherPlayersInfo[player].song.index);
-  }, [otherPlayersInfo, gameMode, index, setGameMode, setIndex]);
+    selectMode(otherPlayersInfo[player].gameMode);
+    selectIndex(otherPlayersInfo[player].song.index);
+  }, [otherPlayersInfo, gameMode, index, selectMode, selectIndex]);
 
   // Fonction mémorisée pour obtenir les stats des matchs d'un joueur
   const getMatchResults = useCallback((player) => {
@@ -158,13 +185,13 @@ const MultiplayerPanel = memo(({
     let victories = 0, defeats = 0, ties = 0;
 
     Object.keys(foundSongs).forEach((song) => {
-      if (foundSongs[song].winner === player) {
+      if (foundSongs[song]?.winner === player) {
         victories++;
       }
-      else if (foundSongs[song].players?.includes(player) && foundSongs[song].status !== "tie") {
+      else if (foundSongs[song]?.players?.includes(player) && foundSongs[song]?.status !== "tie") {
         defeats++;
       }
-      if (foundSongs[song].status === "tie" && foundSongs[song].players?.includes(player)) ties++;
+      if (foundSongs[song]?.status === "tie" && foundSongs[song]?.players?.includes(player)) ties++;
     });
 
     return { victories, defeats, ties };
@@ -180,18 +207,23 @@ const MultiplayerPanel = memo(({
 
   const playersData = useMemo(() => {
     return sortedPlayersList.map((player, idx) => {
-      const imageNumber = otherPlayersInfo[player]?.profilePicture ?? `pdp${(idx % 4) + 1}`;
+      const rawImage = otherPlayersInfo[player]?.profilePicture;
+      // Valeur distante non fiable : n'accepter que les avatars connus,
+      // sinon un chemin contenant ../ chargerait un autre fichier.
+      const imageNumber = /^pdp([1-9]|1\d|2[0-2])$/.test(rawImage || '')
+        ? rawImage
+        : `pdp${(idx % 4) + 1}`;
       const playerImage = player !== playerName ? `/characters/${imageNumber}.png` : `/characters/${selectedImage}.png`;
       const latestGuess = player !== playerName ? otherPlayersInfo[player]?.guess || "..." : guess || "...";
       const playerGameInfo = player !== playerName && otherPlayersInfo[player]?.song
-        ? `${t("Mode")}: ${t(otherPlayersInfo[player].gameMode)} - ${t("Index")}: ${otherPlayersInfo[player].song.index}`
+        ? `${t("multiplayer.modeLabel")}: ${remoteModeLabel(t, otherPlayersInfo[player].gameMode)} - ${t("multiplayer.indexLabel")}: ${otherPlayersInfo[player].song.index}`
         : "";
       const sortedPlayers = [...players].filter((p) => p === playerName ? battleState !== "not_participating" :
                                               otherPlayersInfo[p]?.battleState !== "not_participating")
                                               .sort((a, b) => a.localeCompare(b));
       const isSelector = sortedPlayers[0] === player;
       let playerNameLabel = isSelector ? "👑 " : "";
-      playerNameLabel += player !== playerName ? player : player + t(" (You)");
+      playerNameLabel += player !== playerName ? player : player + t("multiplayer.youSuffix");
       const playerBattleState = player !== playerName ? otherPlayersInfo[player]?.battleState : battleState;
       const isConnected = player === playerName || otherPlayersInfo[player]?.sendFunc;
 
@@ -210,7 +242,7 @@ const MultiplayerPanel = memo(({
   return (
     <Box p={[3, 4, 6]} borderRadius="2xl" boxShadow="lg" bg={colors.lyricsBg} m={[2, 3, 4]}>
       <Heading fontSize={["lg", "xl", "2xl"]} fontWeight="bold" mb={[2, 3, 4]} textAlign="center">
-        🎮 {t("Room")} <Text as={"span"} color="blue.300">{roomId.toUpperCase()}</Text>
+        🎮 {t("multiplayer.room")} <Text as={"span"} color="blue.300">{(roomId || '').toUpperCase()}</Text>
       </Heading>
       <Divider borderWidth={[1, 1.5, 2]} borderColor={colors.text} width="80%" mx="auto" mb={[2, 3, 4]} />
 
@@ -242,13 +274,9 @@ const MultiplayerPanel = memo(({
 
                 {/* Boutons d'action (pour les autres joueurs, hors Battle Mode) */}
                 {gameMode !== "battle" && player !== playerName && (
-                  <PlayerButtons 
+                  <PlayerButtons
                     player={player}
-                    gameMode={gameMode}
-                    index={index}
-                    otherPlayersInfo={otherPlayersInfo}
                     handleOnClick={handleOnClick}
-                    sendGuessListCallback={sendGuessListCallback}
                     t={t}
                   />
                 )}

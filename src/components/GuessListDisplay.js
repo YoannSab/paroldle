@@ -2,6 +2,7 @@ import { memo, useMemo } from 'react';
 import { Box, Stack, Tag, Text } from '@chakra-ui/react';
 import useColors from '../hooks/useColors';
 import { useTranslation } from 'react-i18next';
+import { useAppState } from '../state/AppStateContext';
 
 // Composant TagItem mémorisé pour éviter les re-renders inutiles de chaque tag
 const TagItem = memo(({ word, index, totalCount, colors }) => (
@@ -17,10 +18,10 @@ const TagItem = memo(({ word, index, totalCount, colors }) => (
 ));
 
 // Composant GuessListDisplay optimisé
-const GuessListDisplay = memo(({ guessList }) => {
+const GuessListDisplay = memo(() => {
+  const { game: { guessList } } = useAppState();
   const colors = useColors();
   const { t } = useTranslation();
-  console.log('GuessListDisplay Rerendered');
 
   // Utiliser un style CSS mémorisé pour le scrollbar
   const scrollbarStyle = useMemo(() => ({
@@ -43,7 +44,7 @@ const GuessListDisplay = memo(({ guessList }) => {
         fontWeight="bold" 
         mb={2}
       >
-        {t("Previous guesses")}
+        {t("game.previousGuesses")}
       </Text>
       <Stack
         spacing={[1, 2]}
@@ -56,7 +57,7 @@ const GuessListDisplay = memo(({ guessList }) => {
       >
         {guessList.map((word, i) => (
           <TagItem 
-            key={i} 
+            key={word} 
             word={word} 
             index={i} 
             totalCount={totalCount} 

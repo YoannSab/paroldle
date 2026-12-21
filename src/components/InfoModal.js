@@ -8,6 +8,8 @@ import {
 import { FaMoon, FaSun, FaTrophy } from "react-icons/fa";
 import { useTranslation } from "react-i18next";
 import useColors from "../hooks/useColors";
+import { setLocalStorageItem } from "../hooks/useLocalStorage";
+import { useAppState, useAppActions } from "../state/AppStateContext";
 
 // Sous-composants mémorisés pour éviter les re-renders inutiles
 const GameModeDescription = memo(({ title, icon, description, colors, padding, spacing, textSize }) => (
@@ -23,8 +25,6 @@ const GameModeDescription = memo(({ title, icon, description, colors, padding, s
 
 const SettingsControls = memo(({ 
   t, 
-  autoplay, 
-  setAutoplay, 
   colorMode, 
   toggleColorMode, 
   i18n, 
@@ -32,11 +32,16 @@ const SettingsControls = memo(({
   spacing, 
   textSize, 
   buttonSize 
-}) => (
+}) => {
+  const { ui: { autoplay } } = useAppState();
+  const { patchUi } = useAppActions();
+  const setAutoplay = (autoplay) => patchUi({ autoplay });
+  return (
   <VStack spacing={spacing} align="center">
     <HStack spacing={spacing}>
-      <Text fontSize={textSize} fontWeight="medium">🎧 {t("Autoplay")}</Text>
+      <Text fontSize={textSize} fontWeight="medium">🎧 {t("settings.autoplay")}</Text>
       <Switch
+        aria-label={t("settings.autoplay")}
         id="autoplay"
         isChecked={autoplay}
         onChange={(e) => setAutoplay(e.target.checked)}
@@ -46,8 +51,9 @@ const SettingsControls = memo(({
     </HStack>
 
     <HStack spacing={spacing}>
-      <Text fontSize={textSize} fontWeight="medium">🎨 {t("Theme")}</Text>
+      <Text fontSize={textSize} fontWeight="medium">🎨 {t("settings.theme")}</Text>
       <IconButton
+        aria-label={t("settings.theme")}
         icon={<Icon as={colorMode === "light" ? FaMoon : FaSun} />}
         onClick={toggleColorMode}
         colorScheme={colorMode === "light" ? "purple" : "yellow"}
@@ -56,17 +62,21 @@ const SettingsControls = memo(({
     </HStack>
 
     <HStack spacing={spacing}>
-      <Text fontSize={textSize} fontWeight="medium">🌍 {t("Language")}</Text>
+      <Text fontSize={textSize} fontWeight="medium">🌍 {t("settings.language")}</Text>
       <Button onClick={handleSwitchLanguage} colorScheme="blue" size={buttonSize}>
         {i18n.language === "fr" ? "🇬🇧 English" : "🇫🇷 Français"}
       </Button>
     </HStack>
   </VStack>
-));
+  );
+});
 
 // Composant principal
-const ParoldleModal = memo(({ isOpen, onClose, autoplay, setAutoplay }) => {
-  console.log('ParoldleModal Rerendered');
+const ParoldleModal = memo(() => {
+  const { ui } = useAppState();
+  const { patchUi } = useAppActions();
+  const isOpen = ui.showInfoModal;
+  const onClose = () => patchUi({ showInfoModal: false });
   const { colorMode, toggleColorMode } = useColorMode();
   const colors = useColors();
   const { t, i18n } = useTranslation();
@@ -84,6 +94,7 @@ const ParoldleModal = memo(({ isOpen, onClose, autoplay, setAutoplay }) => {
   const handleSwitchLanguage = useCallback(() => {
     const newLanguage = i18n.language === "fr" ? "en" : "fr";
     i18n.changeLanguage(newLanguage);
+    setLocalStorageItem('paroldle_language', newLanguage);
   }, [i18n]);
 
   // Mémoriser les descriptions des modes de jeu avec composants spécialisés
@@ -97,8 +108,6 @@ const ParoldleModal = memo(({ isOpen, onClose, autoplay, setAutoplay }) => {
   // Mémoriser les props pour les contrôles de paramètres
   const settingsProps = useMemo(() => ({
     t,
-    autoplay, 
-    setAutoplay,
     colorMode,
     toggleColorMode,
     i18n,
@@ -106,35 +115,35 @@ const ParoldleModal = memo(({ isOpen, onClose, autoplay, setAutoplay }) => {
     spacing,
     textSize,
     buttonSize
-  }), [t, autoplay, setAutoplay, colorMode, toggleColorMode, i18n, handleSwitchLanguage, spacing, textSize, buttonSize]);
+  }), [t, colorMode, toggleColorMode, i18n, handleSwitchLanguage, spacing, textSize, buttonSize]);
 
   // Mémoriser le contenu enrichi des descriptions
   const dailyDescription = useMemo(() => (
     <>
-      {t("Each day, find the song of the day in as few tries as possible")} !{" "}
-      {t("Once found, take a quiz about the artist to earn bonus points")} 🎯.{" "}
-      {t("Compare your score with others and check the daily leaderboard")} 🏆.
+      {t("modes.dailyDescription.findSong")} !{" "}
+      {t("modes.dailyDescription.quiz")} 🎯.{" "}
+      {t("modes.dailyDescription.leaderboard")} 🏆.
     </>
   ), [t]);
 
   const classicDescription = useMemo(() => (
     <>
-      {t("Find the")} <Text as="span" fontWeight="bold" color="blue.300">{t("song titles")}</Text> {t("from the lyrics")}.{" "}
-      {t("Once found, switch to")} <Text as="span" fontWeight="bold" color="red.400">{t("Hardcore Mode")} 🔥</Text> {t("to guess all the lyrics and earn bonus points")}.
+      {t("modes.classicDescription.findThe")} <Text as="span" fontWeight="bold" color="blue.300">{t("home.intro.songTitles")}</Text> {t("home.intro.fromTheLyrics")}.{" "}
+      {t("modes.classicDescription.switchTo")} <Text as="span" fontWeight="bold" color="red.400">{t("modes.hardcore")} 🔥</Text> {t("modes.classicDescription.guessLyrics")}.
     </>
   ), [t]);
 
   const noplpDescription = useMemo(() => (
     <>
-      {t("Select a song from the database")} {t("and try to find")} <Text as="span" fontWeight="bold" color="blue.300">{t("all the lyrics")}</Text> !{" "}
+      {t("modes.noplpDescription.selectSong")} {t("modes.noplpDescription.tryToFind")} <Text as="span" fontWeight="bold" color="blue.300">{t("modes.noplpDescription.allLyrics")}</Text> !{" "}
     </>
   ), [t]);
 
   const battleDescription = useMemo(() => (
     <>
-      {t("Challenge your friends in a musical duel")} !{" "}
-      {t("Be the first to find the")} <Text as="span" fontWeight="bold" color="blue.300">{t("song titles")}</Text>{" "}
-      {t("to win the battle and steal trophies")} 🏆
+      {t("modes.battleDescription.duel")} !{" "}
+      {t("modes.battleDescription.beFirst")} <Text as="span" fontWeight="bold" color="blue.300">{t("home.intro.songTitles")}</Text>{" "}
+      {t("modes.battleDescription.winAndSteal")} 🏆
     </>
   ), [t]);
 
@@ -143,48 +152,48 @@ const ParoldleModal = memo(({ isOpen, onClose, autoplay, setAutoplay }) => {
       <ModalOverlay />
       <ModalContent borderRadius="lg" boxShadow="2xl" mx={2}>
         <ModalHeader textAlign="center" fontSize={headerSize} fontWeight="bold">
-          🎵 {t("Welcome to")} <Text as="span" color="blue.300">Paroldle</Text> 🎶
+          🎵 {t("home.hero.welcome")} <Text as="span" color="blue.300">Paroldle</Text> 🎶
         </ModalHeader>
         <ModalCloseButton />
         <ModalBody>
           <VStack spacing={spacing} align="stretch">
             <Text fontSize={textSize}>
-              {t("Guess the")} <Text as="span" fontWeight="bold" color="blue.300">{t("song titles")}</Text> {t("from the lyrics")} !{" "}
-              {t("The more titles you find")}, {t("the more trophies you earn")} <Icon as={FaTrophy} color="yellow.400" /> {t("and unlock new songs")} ! 🏆
+              {t("home.intro.guessThe")} <Text as="span" fontWeight="bold" color="blue.300">{t("home.intro.songTitles")}</Text> {t("home.intro.fromTheLyrics")} !{" "}
+              {t("home.intro.moreTitles")}, {t("home.intro.moreTrophies")} <Icon as={FaTrophy} color="yellow.400" /> {t("home.intro.unlockSongs")} ! 🏆
             </Text>
             <Text fontSize={textSize}>
-              {t("Invite your friends to ")} <Text as="span" fontWeight="bold" color="blue.300">{t("help you out")}</Text> 🤝 {t("and play together")} !{" "}
-              {t("You can also challenge them in")} <Text as="span" fontWeight="bold" color="blue.300">{t("Battle Mode")}</Text> {t("to steal their trophies")} 🏆
+              {t("home.intro.inviteFriends")} <Text as="span" fontWeight="bold" color="blue.300">{t("home.intro.helpYouOut")}</Text> 🤝 {t("home.intro.playTogether")} !{" "}
+              {t("home.intro.challengeIn")} <Text as="span" fontWeight="bold" color="blue.300">{t("modes.battle")}</Text> {t("home.intro.stealTrophies")} 🏆
             </Text>
 
             <Text fontWeight="bold" fontSize={titleSize} textAlign="center" color="blue.400">
-              🎮 {t("Available game modes")}
+              🎮 {t("home.modesTitle")}
             </Text>
 
             {/* Modes de jeu */}
             <GameModeDescription 
-              title={t("Daily Mode")}
+              title={t("modes.daily")}
               icon="📅"
               description={dailyDescription}
               {...gameModeProps}
             />
 
             <GameModeDescription 
-              title={t("Classic Mode")}
+              title={t("modes.classic")}
               icon="🎼"
               description={classicDescription}
               {...gameModeProps}
             />
 
             <GameModeDescription 
-              title={t("NOPLP Mode")}
+              title={t("modes.noplp")}
               icon="⚔️"
               description={noplpDescription}
               {...gameModeProps}
             />
 
             <GameModeDescription 
-              title={t("Battle Mode")}
+              title={t("modes.battle")}
               icon="🎵"
               description={battleDescription}
               {...gameModeProps}
@@ -195,7 +204,7 @@ const ParoldleModal = memo(({ isOpen, onClose, autoplay, setAutoplay }) => {
             {/* Paramètres */}
             <VStack spacing={spacing} align="stretch">
               <Text fontWeight="bold" fontSize={titleSize} textAlign="center">
-                ⚙️ {t("Settings")}
+                ⚙️ {t("settings.title")}
               </Text>
 
               <SettingsControls {...settingsProps} />
@@ -204,7 +213,7 @@ const ParoldleModal = memo(({ isOpen, onClose, autoplay, setAutoplay }) => {
         </ModalBody>
         <ModalFooter justifyContent="center">
           <Button onClick={onClose} colorScheme="blue" borderRadius="full" size={buttonSize}>
-            🎶 {t("Play now")} !
+            🎶 {t("home.playNow")} !
           </Button>
         </ModalFooter>
       </ModalContent>
