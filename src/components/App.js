@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState, memo } from 'react';
 import { Container, Grid, GridItem, Box, Text, Button, HStack, useBreakpointValue } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
-import { ref, update } from 'firebase/database';
+import { ref, runTransaction } from 'firebase/database';
 import { database } from '../firebase';
 import { getSong } from '../lyrics';
 import { generateDateBasedIndex } from '../generate_quiz';
 import { setLocalStorageItem, getLocalStorageItem } from '../hooks/useLocalStorage';
-import { isValidRoomId, isValidPlayerName } from '../utils/validation';
+import { isValidPlayerName } from '../utils/validation';
 import { todayString } from '../state/appReducer';
 import { loadSongSlice, cleanupObsoleteKeys } from '../state/persistence';
 import { AppStateProvider, useAppState, useAppDispatch, useAppActions } from '../state/AppStateContext';
@@ -33,7 +33,7 @@ const AppShell = () => {
   const { t, i18n } = useTranslation();
   const colors = useColors();
   const isMobile = useBreakpointValue({ base: true, xl: false });
-  const { game, daily, multiplayer } = useAppState();
+  const { game, daily } = useAppState();
   const dispatch = useAppDispatch();
   const { submitWords } = useAppActions();
   const songRequestRef = useRef(0);
@@ -117,18 +117,31 @@ const AppShell = () => {
       });
     // Invalider la requête en cours dès que la sélection change ou
     // disparaît (index=null) : sa réponse ne doit pas arriver dans le
-    // nouveau mode (review Copilot #2).
+    // nouveau mode (review Copilot #2). round : nouvelle manche de bataille
+    // sur la même chanson, rechargée elle aussi.
     return () => { songRequestRef.current += 1; };
-  }, [game.index, game.mode, songReloadKey, dispatch]);
+  }, [game.index, game.mode, game.round, songReloadKey, dispatch]);
 
-  // Présence bataille dans Firebase (vrai effet externe).
+  // Score du Daily déjà publié au classement puis augmenté (bonus hardcore
+  // gagné après la sauvegarde) : on reporte la hausse sur l'entrée publiée,
+  // sinon classement et historique divergent. Jamais de baisse.
+  const todayEntry = daily.scores[daily.date];
+  const todayScore = Number(todayEntry?.quiz?.score);
+  const lastSyncedScoreRef = useRef(todayScore);
   useEffect(() => {
-    const { isConnected, roomId, playerName, battleState, wantsTie } = multiplayer;
-    if (isConnected && isValidRoomId(roomId) && isValidPlayerName(playerName)) {
-      update(ref(database, `rooms/${roomId}/players/${playerName}`), { battleState, wantsTie })
-        .catch((error) => console.error('Error updating battle presence', error));
-    }
-  }, [multiplayer.isConnected, multiplayer.roomId, multiplayer.playerName, multiplayer.battleState, multiplayer.wantsTie]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!Number.isFinite(todayScore) || todayScore === lastSyncedScoreRef.current) return;
+    lastSyncedScoreRef.current = todayScore;
+    const savedName = getLocalStorageItem(`paroldle_daily_savedName_${daily.date}`);
+    if (!isValidPlayerName(savedName)) return;
+    runTransaction(ref(database, `daily_scores/${daily.date}/${savedName}`), (current) => {
+      if (!current || typeof current !== 'object') return undefined;
+      if ((Number(current.quiz?.score) || 0) >= todayScore) return undefined;
+      return { ...current, ...todayEntry };
+    }).catch((error) => console.error('Error syncing daily score', error));
+  }, [todayScore]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // La présence bataille (battleState, wantsTie) est publiée par
+  // FirebaseSignalingModal, sur notre nœud uniquement.
 
   const handleVoiceGuess = useCallback((voiceWord) => {
     const trimmed = voiceWord.trim();
@@ -141,6 +154,8 @@ const AppShell = () => {
   });
 
   const inQuiz = game.mode === 'daily' && daily.view === 'quiz';
+  // L'index du jour ne concerne que le mode daily : pas de bannière ailleurs.
+  const showDailyError = game.mode === 'daily' && dailyLoadError && daily.index === null;
 
   return (
     <>
@@ -167,13 +182,13 @@ const AppShell = () => {
                   isMobile={isMobile}
                 />
               )}
-              {(game.loadError || (dailyLoadError && daily.index === null)) && (
+              {(game.loadError || showDailyError) && (
                 <HStack justify="center" spacing={3} py={3} role="alert">
                   <Text fontSize={isMobile ? 'sm' : 'md'}>
-                    {dailyLoadError && daily.index === null ? t('game.dailyLoadError') : t('game.loadError')}
+                    {showDailyError ? t('game.dailyLoadError') : t('game.loadError')}
                   </Text>
                   <Button size="sm" colorScheme="teal" onClick={() => {
-                    if (dailyLoadError && daily.index === null) {
+                    if (showDailyError) {
                       setDailyLoadError(false);
                       setDailyAttempt((n) => n + 1);
                     } else {
@@ -188,9 +203,9 @@ const AppShell = () => {
                 boxShadow="inset 4px 4px 8px rgba(0,0,0,0.3), inset -4px -4px 8px rgba(255,255,255,0.7)"
                 mt={inQuiz ? 20 : 0} fontSize={isMobile ? 'sm' : 'md'}>
                 {inQuiz ? (
-                  <DailyQuiz />
+                  <DailyQuiz key={daily.date} />
                 ) : (
-                  <LyricsComponent key={`${game.mode}-${game.index}`} />
+                  <LyricsComponent key={`${game.mode}-${game.index}-${game.round || 0}`} />
                 )}
               </Box>
             </Box>

@@ -36,9 +36,10 @@ export function AppStateProvider({ children }) {
   const { game, daily, ui } = state;
 
   // Un seul ref « dernier état » pour les callbacks externes (PeerJS, voix),
-  // au lieu de refs miroirs synchronisés par des effets.
+  // tenu à jour uniquement par dispatch (synchrone, même reducer que React).
+  // Pas d'effet stateRef.current = state : il réécrivait le ref avec l'état
+  // d'un rendu antérieur, effaçant des actions dispatchées entre-temps.
   const stateRef = useRef(state);
-  useEffect(() => { stateRef.current = state; }, [state]);
   // Dispatch synchrone vis-à-vis du ref : des appels enchaînés
   // (selectMode puis selectIndex) voient l'état à jour.
   const dispatch = useCallback((action) => {
@@ -83,6 +84,8 @@ export function AppStateProvider({ children }) {
         if (mode === stateRef.current.game.mode) return;
         dispatch({ type: 'MODE_LOADED', game: loadModeSlice(mode, stateRef.current.daily.index) });
       },
+      startBattle: (index) => dispatch({ type: 'BATTLE_STARTED', index }),
+      consumePendingGuesses: (words) => dispatch({ type: 'PENDING_GUESSES_CONSUMED', words }),
       submitWords,
 
       sendGuessList: (player) => {
@@ -114,6 +117,11 @@ export function AppStateProvider({ children }) {
         const isBoundedStringArray = (value, maxItems, maxLength) =>
           Array.isArray(value) && value.length <= maxItems &&
           value.every((item) => typeof item === 'string' && item.length <= maxLength);
+        // Index comparé par valeur : selon la version du client, l'index du
+        // jour voyage en nombre ou en chaîne.
+        const sameIndex = g.index !== null && g.index !== undefined &&
+          (typeof jsonData.index === 'number' || typeof jsonData.index === 'string') &&
+          String(jsonData.index) === String(g.index);
 
         if (jsonData.songIndex !== undefined && jsonData.startTime) {
           const songIndex = Number(jsonData.songIndex);
@@ -129,10 +137,10 @@ export function AppStateProvider({ children }) {
         } else if (isValidFoundWords(jsonData.foundWords)) {
           dispatch({ type: 'OTHER_PLAYER_FOUND_WORDS', sender, foundWords: jsonData.foundWords });
         } else if (typeof jsonData.guess === 'string' && jsonData.guess.length <= 100) {
-          if (jsonData.index === g.index && g.mode !== 'battle') {
+          if (sameIndex && g.mode !== 'battle') {
             dispatch({ type: 'REMOTE_GUESS', sender, word: jsonData.guess });
           }
-        } else if (isBoundedStringArray(jsonData.guessList, 1000, 100) && jsonData.index === g.index) {
+        } else if (isBoundedStringArray(jsonData.guessList, 1000, 100) && sameIndex) {
           dispatch({ type: 'REMOTE_GUESS_LIST', words: jsonData.guessList });
         }
       },

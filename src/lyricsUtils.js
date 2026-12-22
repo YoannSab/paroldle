@@ -27,6 +27,10 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV !== 'test') {
   loadDictionaries();
 }
 
+// Résolue quand les dictionnaires sont chargés (ou leur chargement abandonné,
+// mode dégradé). Sans chargement lancé (tests), résolue immédiatement.
+export const dictionariesReady = () => dictionariesPromise || Promise.resolve();
+
 // Apostrophe typographique normalisée en apostrophe droite, partout.
 const normalizeApostrophes = (text) => text.replace(/[\u2019\u02BC]/g, "'");
 /**

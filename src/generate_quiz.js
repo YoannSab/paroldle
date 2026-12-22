@@ -1,4 +1,5 @@
 import seedrandom from 'seedrandom';
+import { getSongsCatalog } from './lyrics';
 
 // Générateur déterministe créé à chaque génération (pas d'état global partagé) :
 // le quiz du jour ne dépend que de la date et de la chanson, pas de
@@ -31,7 +32,8 @@ async function getArtists() {
 }
 
 async function getSongs() {
-    return fetchCatalog("/songs_lyrics.json");
+    // Même cache que lyrics.js : le catalogue (~1,7 Mo) n'est téléchargé qu'une fois.
+    return getSongsCatalog();
 }
 
 function shuffleArray(array, rng = Math.random) {
@@ -239,7 +241,10 @@ async function generateDateBasedIndex() {
     const rng = getDeterministicRandom();
     const songId = filteredSongs[Math.floor(rng() * filteredSongs.length)];
 
-    return songId;
+    // Object.keys renvoie des chaînes ; l'index est numérique partout ailleurs
+    // (relu de localStorage, comparé strictement aux messages multijoueur).
+    const numericId = Number(songId);
+    return Number.isInteger(numericId) ? numericId : songId;
 }
 
 export { generateDateBasedIndex, getRandomYears, shuffleArray };

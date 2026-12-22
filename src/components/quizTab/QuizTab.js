@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, memo } from 'react';
+import React, { useEffect, useState, memo } from 'react';
 import { Box, Text, HStack, Icon, VStack, Tabs, TabList, TabPanels, Tab, TabPanel, useColorModeValue } from '@chakra-ui/react';
 import { FaTrophy, FaHistory, FaHome } from 'react-icons/fa';
 import { ref, onValue } from 'firebase/database';
@@ -73,9 +73,9 @@ const TabMenu = memo(({ activeIndex, onChange }) => {
 // Composant principal avec onglets (podium/stats/historique/accueil découpés
 // dans ./quizTab/* ; seul état local : les scores Firebase du podium).
 const QuizTab = memo(() => {
-    const { daily: { scores: dailyScores } } = useAppState();
+    const { daily: { scores: dailyScores, date: today } } = useAppState();
     const [scores, setScores] = useState([]);
-    const today = useMemo(() => new Date().toISOString().split('T')[0], []);
+    // Date du reducer : le podium suit la bascule de journée.
     const hasPlayedToday = Boolean(dailyScores[today]);
     const bgColor = useColorModeValue("gray.50", "gray.900");
     const tabBg = useColorModeValue("white", "gray.800");

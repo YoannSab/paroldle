@@ -237,7 +237,7 @@ const MultiplayerPanel = memo(() => {
       };
     });
   }
-  , [sortedPlayersList, otherPlayersInfo, selectedImage, playerName, guess, battleState, players]);
+  , [sortedPlayersList, otherPlayersInfo, selectedImage, playerName, guess, battleState, players, t]);
 
   return (
     <Box p={[3, 4, 6]} borderRadius="2xl" boxShadow="lg" bg={colors.lyricsBg} m={[2, 3, 4]}>

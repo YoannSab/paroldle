@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useReducer } from 'react';
+import React, { memo, useCallback, useEffect, useReducer } from 'react';
 import {
     Box, Button, Text, Heading, Flex, Accordion, AccordionItem, AccordionButton,
     AccordionPanel, AccordionIcon, useToast, Progress, Tag, Alert, AlertTitle,
@@ -188,6 +188,8 @@ function quizReducer(state, action) {
             return { ...state, ...action.state };
         case 'LOAD_FAILED':
             return { ...state, loadError: true };
+        case 'RETRY':
+            return { ...state, loadError: false, attempt: (state.attempt || 0) + 1 };
         case 'QUESTION_SELECTED':
             return { ...state, currentQuestion: action.index };
         case 'PLAYER_NAME_CHANGED':
@@ -235,18 +237,20 @@ const DailyQuiz = () => {
         appDispatch({ type: 'QUIZ_ANSWERED', points, completed }), [appDispatch]);
     const toast = useToast();
     const { t } = useTranslation();
-    const today = useMemo(() => new Date().toISOString().split('T')[0], []);
+    // Date du reducer (et non new Date() figé au montage) : suit la bascule
+    // de journée ; App remonte le quiz quand elle change (key).
+    const today = daily.date;
     const localKey = `paroldle_daily_quiz_${today}`;
     const [state, quizDispatch] = useReducer(quizReducer, initialQuizState, (initial) => {
         const restored = restoredState(getLocalStorageItem(localKey));
         return restored ? { ...initial, ...restored } : initial;
     });
     const { quiz, currentQuestion, lastUnlockedQuestion, answers, completedQuestions,
-        quizEnded, quizSaved, playerName, showConfetti, loadError } = state;
+        quizEnded, quizSaved, playerName, showConfetti, loadError, attempt } = state;
 
     // Génération si aucun snapshot valide (vrai effet : fetch + annulation).
     useEffect(() => {
-        if (songId === null || quiz) return undefined;
+        if (songId === null || quiz || loadError) return undefined;
         let cancelled = false;
         generateQuiz(songId)
             .then(({ quiz: generated }) => {
@@ -258,7 +262,7 @@ const DailyQuiz = () => {
                 quizDispatch({ type: 'LOAD_FAILED' });
             });
         return () => { cancelled = true; };
-    }, [songId, quiz]);
+    }, [songId, quiz, loadError, attempt]);
 
     // Snapshot unique, format historique (totalPoints écrit, jamais relu ici).
     useEffect(() => {
@@ -308,6 +312,9 @@ const DailyQuiz = () => {
                 return;
             }
             toast({ title: t("quiz.scoreSaved"), status: "success", duration: 2000 });
+            // Nom retenu pour reporter un bonus ultérieur (hardcore) sur
+            // l'entrée publiée, voir App.
+            setLocalStorageItem(`paroldle_daily_savedName_${today}`, name);
             quizDispatch({ type: 'SAVED' });
         }).catch((error) => {
             console.error("Error saving score:", error);
@@ -318,7 +325,7 @@ const DailyQuiz = () => {
     if (!quiz && loadError) return (
         <Box minH={400} textAlign="center" p={6}>
             <Alert status="error" borderRadius="md" mb={4}>{t("quiz.errors.couldNotLoad")}</Alert>
-            <Button colorScheme="blue" onClick={() => window.location.reload()}>{t("common.retry")}</Button>
+            <Button colorScheme="blue" onClick={() => quizDispatch({ type: 'RETRY' })}>{t("common.retry")}</Button>
         </Box>
     );
     if (!quiz) return <Box minH={400}><Loading /></Box>;

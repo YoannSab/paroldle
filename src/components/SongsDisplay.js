@@ -160,7 +160,7 @@ const SongGroup = memo(({
         songsWithAvailability.length
       );
     }
-  }, [songsWithAvailability, isExpanded, itemsPerRow, currentTierPerStyle, style, initialRows]);
+  }, [songsWithAvailability, isExpanded, itemsPerRow, initialRows]);
   
   const songsToShow = useMemo(() => 
     songsWithAvailability.slice(0, itemsToShow), 

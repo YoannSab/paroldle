@@ -5,6 +5,7 @@ import {
   stringToList,
   isAlphanumeric,
   matchWord,
+  dictionariesReady,
 } from "../lyricsUtils";
 
 import { N_CLUES, CLUE_COST_COUNT, CLUE_COST_TROPHIES, N_CLUE_BUY } from "../constants";
@@ -147,8 +148,8 @@ const LyricsColumn = memo(({
 const LyricsComponent = memo(() => {
   const { game, ui, multiplayer } = useAppState();
   const dispatch = useAppDispatch();
-  const { patchGame, sendToBattlePlayers, submitWords } = useAppActions();
-  const { song, index, gameState, pendingGuesses, showAllSong, isReady, trophies } = game;
+  const { patchGame, sendToBattlePlayers, submitWords, consumePendingGuesses } = useAppActions();
+  const { song, index, gameState, pendingGuesses, showAllSong, isReady, trophies, loadError } = game;
   const gameMode = game.mode;
   const autoplay = ui.autoplay;
   const { otherPlayersInfo, battleState } = multiplayer;
@@ -196,9 +197,19 @@ const LyricsComponent = memo(() => {
       // de tentatives n'est traitée qu'ensuite, jamais contre des Sets vides
       // qui écraseraient la progression (review Copilot #8).
       hydrated: false,
+      // Les tentatives attendent le chargement des dictionnaires (lemmes,
+      // synonymes) : comparées en mode dégradé, elles rataient des mots et
+      // persistaient des correspondances partielles fausses.
+      dictsReady: false,
     }
   );
-  const { found, partial, semanticPartial, currentFound, clues, showSemanticPartial, hydrated } = progress;
+  const { found, partial, semanticPartial, currentFound, clues, showSemanticPartial, hydrated, dictsReady } = progress;
+
+  useEffect(() => {
+    let cancelled = false;
+    dictionariesReady().then(() => { if (!cancelled) setProgress({ dictsReady: true }); });
+    return () => { cancelled = true; };
+  }, []);
 
   // Condition de victoire, calculée là où found change (chargement ou guess)
   // plutôt que par un effet qui surveille found/gameState.
@@ -312,9 +323,11 @@ const LyricsComponent = memo(() => {
   // au retour du quiz ou après rechargement, aucune ancienne tentative
   // n'est rejouée contre la progression hydratée (review Copilot #8).
   useEffect(() => {
-    if (!hydrated || !song || !pendingGuesses?.length) return;
+    if (!hydrated || !dictsReady || !song || !pendingGuesses?.length) return;
     const words = pendingGuesses;
-    patchGame({ pendingGuesses: [] });
+    // Ne retirer que ce qui est traité ici : une tentative arrivée entre le
+    // rendu et cet effet reste en file et sera traitée au passage suivant.
+    consumePendingGuesses(words);
 
     const sections = { title, lyrics, artist };
     const acc = {
@@ -359,7 +372,7 @@ const LyricsComponent = memo(() => {
     const victory = victoryFor(acc.found);
     if (victory) setGameState(victory);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingGuesses, hydrated, song]);
+  }, [pendingGuesses, hydrated, dictsReady, song]);
 
   // Entrer en hardcore avec tout déjà trouvé doit déclencher la victoire
   // hardcore, pas laisser une chanson résolue en guessing_hardcore
@@ -427,7 +440,7 @@ const LyricsComponent = memo(() => {
   }, [trophies, patchGame, t, clues]);
 
   // Mémoriser la structure des paroles pour éviter des recalculs coûteux
-  const { _, leftColumn, rightColumn } = useMemo(() => {
+  const { leftColumn, rightColumn } = useMemo(() => {
     const lines = [];
     let currentLine = [];
     
@@ -495,8 +508,13 @@ const LyricsComponent = memo(() => {
     );
   }
 
-  
-  if (!isReady) {
+  // Échec de chargement : la bannière « Réessayer » d'App suffit, pas de
+  // grille vide (0 / 0, indices) pour une chanson absente.
+  if (!song && loadError) {
+    return <Box minHeight={300} />;
+  }
+
+  if (!isReady || !song) {
     return (
       <Box minHeight={300}>
         <Loading />

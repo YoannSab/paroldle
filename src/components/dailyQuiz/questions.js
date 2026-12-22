@@ -64,7 +64,7 @@ export const MultipleChoiceQuestion = memo(({ options, correctAnswer, onAnswer, 
             duration: 2000,
             isClosable: true,
         });
-    }, [attempts, triedOptions, correctAnswer, onAnswer, toast, userAnswer, t]);
+    }, [attempts, triedOptions, correctAnswer, onAnswer, toast, userAnswer, t, setState]);
 
     const customCountryFlag = useCallback((code) =>
         <Image src={`https://flagsapi.com/${code}/flat/64.png`} alt="" boxSize={flagSize} mr={1} />,
@@ -142,7 +142,7 @@ export const ImageQuestion = memo(({ options, correctAnswer, onAnswer, userAnswe
         });
 
         setTimeout(() => setState({ showFeedback: false }), 1500);
-    }, [attempts, triedTitles, correctAnswer, onAnswer, toast, userAnswer, t]);
+    }, [attempts, triedTitles, correctAnswer, onAnswer, toast, userAnswer, t, setState]);
 
     return (
         <Flex
@@ -242,7 +242,9 @@ export const WordByWordLyricsInput = memo(({ correctAnswers, labels, onComplete,
     ), [correctAnswers, userAnswer]);
 
     const [{ titlesState, input }, setState] = useObjectState({ titlesState: initialTitlesState, input: '' });
-    const setInput = useCallback((input) => setState({ input }), []);
+    // Hook appelé au niveau du composant, jamais dans le JSX.
+    const inputPlaceholder = useBreakpointValue({ base: t("game.wordPlaceholderShort"), md: t("quiz.enterWord") });
+    const setInput = useCallback((input) => setState({ input }), [setState]);
     // Dérivé, pas un état synchronisé par effet.
     const titlesFound = useMemo(
         () => titlesState.map(titleWords => titleWords.every(item => item.found)),
@@ -300,7 +302,7 @@ export const WordByWordLyricsInput = memo(({ correctAnswers, labels, onComplete,
                 allFound ? (isVictorious !== undefined ? (isVictorious ? 1 : -2) : 1) : 0
             );
         }
-    }, [input, titlesState, titlesFound, labels, onComplete, isVictorious, toast, t, userAnswer]);
+    }, [input, titlesState, titlesFound, labels, onComplete, isVictorious, toast, t, userAnswer, setState]);
 
     const handleSkip = useCallback(() => {
         const status = isVictorious 
@@ -364,7 +366,7 @@ export const WordByWordLyricsInput = memo(({ correctAnswers, labels, onComplete,
                         aria-label={t("quiz.enterWord")}
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
-                        placeholder={useBreakpointValue({ base: t("game.wordPlaceholderShort"), md: t("quiz.enterWord") })}
+                        placeholder={inputPlaceholder}
                         variant="filled"
                         size={['xs', 'sm', 'md']}
                         onKeyDown={(e) => e.key === 'Enter' && handleSubmit(e)}
@@ -453,7 +455,7 @@ export const IntruderQuestion = memo(({ question, onAnswer, userAnswer }) => {
                 onAnswer({ selectedTracks: selection, artistGuesses: undefined }, 0, 0);
             }
         }
-    }, [attempts, correctTracks, onAnswer, toast, userAnswer, t]);
+    }, [attempts, correctTracks, onAnswer, toast, userAnswer, t, setState]);
 
 
     return (

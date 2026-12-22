@@ -1,7 +1,7 @@
 // Test fumée du refactor reducer : monte l'App complète en jsdom.
 // Mocks minimaux : Firebase (aucun réseau), PeerJS, confetti, fetch catalogue.
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { ChakraProvider } from '@chakra-ui/react';
 import './i18n';
 import App from './components/App';
@@ -17,8 +17,8 @@ jest.mock('firebase/database', () => ({
   onChildAdded: () => () => {},
   onChildChanged: () => () => {},
   onChildRemoved: () => () => {},
-  onDisconnect: () => ({ remove: () => Promise.resolve() }),
-  runTransaction: () => Promise.resolve(),
+  onDisconnect: () => ({ remove: () => Promise.resolve(), cancel: () => Promise.resolve() }),
+  runTransaction: () => Promise.resolve({ committed: false }),
 }));
 jest.mock('peerjs', () => ({
   __esModule: true,
@@ -28,6 +28,21 @@ jest.mock('peerjs', () => ({
   },
 }));
 jest.mock('react-confetti', () => () => null);
+
+// Montage de l'app complète en jsdom : plusieurs secondes par test.
+jest.setTimeout(30000);
+
+// `act` de react-dom/test-utils est déprécié depuis React 18.3 et la version
+// installée de Testing Library l'appelle encore en interne : avertissement
+// de dépendance filtré (rien à corriger côté application).
+const originalError = console.error;
+beforeAll(() => {
+  jest.spyOn(console, 'error').mockImplementation((message, ...rest) => {
+    if (typeof message === 'string' && message.includes('ReactDOMTestUtils.act')) return;
+    originalError(message, ...rest);
+  });
+});
+afterAll(() => console.error.mockRestore());
 
 const SONG = {
   author: 'Taylor Swift', title: 'Shake It Off', year: 2014, style: 'Pop', lang: 'english',
@@ -60,19 +75,27 @@ beforeEach(() => {
   localStorage.setItem('paroldle_language', 'fr');
 });
 
-const renderApp = () => render(
-  <ChakraProvider>
-    <App />
-  </ChakraProvider>
-);
+// Monte l'app puis attend que les chargements asynchrones (chanson,
+// catalogue, dictionnaires) soient appliqués dans act : pas de mise à jour
+// d'état hors act pendant les interactions du test.
+const renderApp = async () => {
+  const utils = render(
+    <ChakraProvider>
+      <App />
+    </ChakraProvider>
+  );
+  await waitFor(() => expect(document.body.textContent).toMatch(/Syntaxique|Syntactic/));
+  await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+  return utils;
+};
 
 const openMenu = async () => {
   const menu = screen.queryByRole('button', { name: /menu/i });
-  if (menu) fireEvent.click(menu);
+  if (menu) await act(async () => { fireEvent.click(menu); });
 };
 
 test('fumée : l’interface principale monte sans crash', async () => {
-  renderApp();
+  await renderApp();
   expect(await screen.findByText(/Paroldle/)).toBeInTheDocument();
   // Champ de guess + bouton d'essai présents
   expect(screen.getByLabelText(/deviner|guess/i)).toBeInTheDocument();
@@ -82,12 +105,8 @@ test('fumée : l’interface principale monte sans crash', async () => {
 });
 
 test('fumée : saisie et soumission d’un mot', async () => {
-  renderApp();
+  await renderApp();
   const input = await screen.findByLabelText(/deviner|guess/i);
-  // Attendre le chargement de la chanson (fetch mocké)
-  // Catalogue mis en cache entre tests : attendre le rendu des paroles masquées
-  await waitFor(() => expect(document.body.textContent).toMatch(/Syntaxique|Syntactic/));
-  await new Promise(r=>setTimeout(r,300));
   fireEvent.change(input, { target: { value: 'shake' } });
   fireEvent.keyDown(input, { key: 'Enter' });
   // Le champ se vide après soumission et l'état réagit (feedback ou mot affiché)
@@ -100,17 +119,17 @@ test('fumée : saisie et soumission d’un mot', async () => {
 });
 
 test('fumée : quiz du jour désactivé tant que la chanson n’est pas trouvée', async () => {
-  renderApp();
+  await renderApp();
   await openMenu();
   const quizButton = await screen.findByRole('button', { name: /quiz du jour|today's quiz/i });
   expect(quizButton).toBeDisabled();
 });
 
 test('fumée : bascule en mode classique', async () => {
-  renderApp();
+  await renderApp();
   await openMenu();
   const classicTab = await screen.findByRole('tab', { name: /classique|classic/i });
-  fireEvent.click(classicTab);
+  await act(async () => { fireEvent.click(classicTab); });
   await waitFor(() => expect(classicTab).toHaveAttribute('aria-selected', 'true'));
   // L'interface répond toujours après bascule
   expect(screen.getByLabelText(/deviner|guess/i)).toBeInTheDocument();

@@ -50,7 +50,7 @@ const SongsList = ({ allSongs, foundSongs, playerName }) => {
 
 const OneVsOne = ({ filteredSongs, allSongs }) => {
     const { game, multiplayer } = useAppState();
-    const { selectIndex, patchMultiplayer } = useAppActions();
+    const { startBattle, patchMultiplayer } = useAppActions();
       const {
         fightIndex, roomPlayers, otherPlayersInfo, isConnected,
         playerName, battleState, battleStartTime,
@@ -60,7 +60,6 @@ const OneVsOne = ({ filteredSongs, allSongs }) => {
     const setBattleState = useCallback((battleState) => patchMultiplayer({ battleState }), [patchMultiplayer]);
     const setBattleStartTime = useCallback((battleStartTime) => patchMultiplayer({ battleStartTime }), [patchMultiplayer]);
     const setWantsTie = useCallback((wantsTie) => patchMultiplayer({ wantsTie }), [patchMultiplayer]);
-    const setOtherPlayersInfo = useCallback((otherPlayersInfo) => patchMultiplayer({ otherPlayersInfo }), [patchMultiplayer]);
     const colors = useColors();
     const { t } = useTranslation();
     // État de combat regroupé en un objet.
@@ -144,6 +143,9 @@ const OneVsOne = ({ filteredSongs, allSongs }) => {
                 setCountdown(Math.ceil((battleStartTime - Date.now()) / 1000));
             }
         }
+    // Déclenché seulement par les changements d'état des joueurs ; les autres
+    // valeurs lues (filtres, setters stables) ne doivent pas relancer le tirage.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [battleState, otherPlayersInfo, roomPlayers, fightIndex, battleStartTime]);
 
     // Décompte avant le lancement du combat
@@ -155,22 +157,26 @@ const OneVsOne = ({ filteredSongs, allSongs }) => {
             return () => clearTimeout(timerId);
         } else if (countdown !== null && countdown <= 0) {
             if (fightIndex !== null) {
-                selectIndex(fightIndex);
+                // Manche neuve même si la chanson tirée a déjà été jouée.
+                startBattle(fightIndex);
                 startCombat();
             }
         }
+    // Piloté par le décompte uniquement.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [countdown, battleStartTime]);
 
     // Démarrer le combat
     const startCombat = () => {
-        // delete foundWords from otherPlayersInfo
-        const newOtherPlayersInfo = { ...otherPlayersInfo };
-        Object.keys(newOtherPlayersInfo).forEach(player => {
-            if (newOtherPlayersInfo[player]?.foundWords) {
-                delete newOtherPlayersInfo[player].foundWords;
-            }
-        });
-        setOtherPlayersInfo(newOtherPlayersInfo);
+        // Mots trouvés de la manche précédente retirés sans muter l'état existant.
+        patchMultiplayer((prev) => ({
+            otherPlayersInfo: Object.fromEntries(Object.entries(prev.otherPlayersInfo).map(
+                ([player, info]) => {
+                    const { foundWords, ...rest } = info || {};
+                    return [player, rest];
+                }
+            )),
+        }));
 
         setBattleState("fighting");
         setCombat({ started: true, countdown: null });
@@ -213,8 +219,9 @@ const OneVsOne = ({ filteredSongs, allSongs }) => {
                 handleEndGame("tie");
             }
         }
-    }
-        , [gameState]);
+    // Réagit à la fin de manche (gameState) uniquement.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [gameState]);
 
     return (
         <VStack spacing={[3, 4, 6]} align="stretch">

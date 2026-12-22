@@ -216,7 +216,7 @@ const Sidebar = () => {
   }, [setSideBarLoading, selectMode]);
 
   const sortedPlayers = useMemo(() => ([...roomPlayers].filter((player) => player === playerName ? battleState !== "not_participating" :
-    otherPlayersInfo[player].battleState !== "not_participating")
+    otherPlayersInfo[player]?.battleState !== "not_participating")
     .sort((a, b) => a.localeCompare(b))), [roomPlayers, playerName, battleState, otherPlayersInfo]);
 
   const isSelector = useMemo(() => sortedPlayers[0] === playerName, [sortedPlayers, playerName]);

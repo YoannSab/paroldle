@@ -29,24 +29,26 @@ const SearchBar = memo(({ query, onChange }) => {
  * Sous-composant Song mémorisé pour chaque élément de la liste
  */
 const SongItem = memo(({ song, index, currentIndex, onClick, colors }) => (
-  <ListItem
-    as="button"
-    type="button"
-    width="100%"
-    textAlign="left"
-    aria-current={currentIndex === song.index ? 'true' : undefined}
-    p={[1, 2]}
-    border="2px"
-    borderColor="gray.200"
-    borderRadius="md"
-    bgColor={currentIndex === song.index ? colors.buttonBgHover : colors.lyricsBg}
-    _hover={{ bgColor: colors.buttonBgHover }}
-    cursor="pointer"
-    onClick={() => onClick(song.index)}
-  >
-    <Text fontSize={["sm", "md"]}>
-      <Text as={'b'}>{song.title}</Text> - {song.author}
-    </Text>
+  <ListItem>
+    <Box
+      as="button"
+      type="button"
+      width="100%"
+      textAlign="left"
+      aria-current={currentIndex === song.index ? 'true' : undefined}
+      p={[1, 2]}
+      border="2px"
+      borderColor="gray.200"
+      borderRadius="md"
+      bgColor={currentIndex === song.index ? colors.buttonBgHover : colors.lyricsBg}
+      _hover={{ bgColor: colors.buttonBgHover }}
+      cursor="pointer"
+      onClick={() => onClick(song.index)}
+    >
+      <Text fontSize={["sm", "md"]}>
+        <Text as={'b'}>{song.title}</Text> - {song.author}
+      </Text>
+    </Box>
   </ListItem>
 ));
 

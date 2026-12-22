@@ -12,6 +12,8 @@ import { NORMAL_VICTORY_BASE_POINTS, HARDCORE_VICTORY_BONUS } from '../constants
 
 export const todayString = (date = new Date()) => date.toISOString().split('T')[0];
 
+const DEFEAT_PREFIX = 'defeat_normal_';
+
 const patch = (slice, changes) => ({ ...slice, ...changes });
 
 function applyGameStateTransition(state, nextGameState) {
@@ -50,15 +52,20 @@ function applyGameStateTransition(state, nextGameState) {
     }
   } else if (mode === 'battle') {
     const fighting = Object.keys(multiplayer.otherPlayersInfo)
-      .filter((p) => multiplayer.otherPlayersInfo[p].battleState === 'fighting');
+      .filter((p) => multiplayer.otherPlayersInfo[p]?.battleState === 'fighting');
     const players = [multiplayer.playerName, ...fighting];
-    if (nextGameState === 'victory_normal' && !Object.hasOwn(foundSongs, index)) {
+    // Un seul résultat par manche (la partie doit être en cours), et non
+    // « un seul résultat par chanson » : une même chanson peut être
+    // retirée au sort dans une bataille ultérieure.
+    const roundOpen = game.gameState.startsWith('guessing');
+    if (nextGameState === 'victory_normal' && roundOpen) {
       showVictory = true; trophies += NORMAL_VICTORY_BASE_POINTS;
       foundSongs[index] = { status: 'victory', winner: multiplayer.playerName, players };
-    } else if (nextGameState.startsWith('defeat_normal') && !Object.hasOwn(foundSongs, index)) {
+    } else if (nextGameState.startsWith(DEFEAT_PREFIX) && roundOpen) {
       showVictory = true;
-      foundSongs[index] = { status: 'defeat', winner: nextGameState.split('_')[2], players };
-    } else if (nextGameState === 'tie_normal' && !Object.hasOwn(foundSongs, index)) {
+      // Le nom du gagnant peut contenir « _ » : tout ce qui suit le préfixe.
+      foundSongs[index] = { status: 'defeat', winner: nextGameState.slice(DEFEAT_PREFIX.length), players };
+    } else if (nextGameState === 'tie_normal' && roundOpen) {
       showVictory = true;
       foundSongs[index] = { status: 'tie', players };
     }
@@ -121,7 +128,7 @@ function maybeTie(state) {
   const { multiplayer, game } = state;
   if (!multiplayer.wantsTie || game.mode !== 'battle') return state;
   const fighting = Object.keys(multiplayer.otherPlayersInfo)
-    .filter((p) => multiplayer.otherPlayersInfo[p].battleState === 'fighting');
+    .filter((p) => multiplayer.otherPlayersInfo[p]?.battleState === 'fighting');
   if (fighting.length && fighting.every((p) => multiplayer.otherPlayersInfo[p]?.wantsTie === true)) {
     return applyGameStateTransition(state, 'tie_normal');
   }
@@ -146,6 +153,25 @@ export function appReducer(state, action) {
       };
     case 'INDEX_SELECTED':
       return { ...state, game: patch(state.game, action.game) };
+    case 'BATTLE_STARTED':
+      // Nouvelle manche : partie remise à zéro même si la chanson tirée a
+      // déjà été jouée (selectIndex ignorait le même index, ou rechargeait
+      // un état de victoire persisté). round force rechargement et remontage.
+      return { ...state, game: patch(state.game, {
+        index: action.index, song: null, isReady: false, loadError: false,
+        gameState: 'guessing_normal', guessList: [], pendingGuesses: [],
+        guess: '', lastWord: '', myGuess: '', showAllSong: false, guessFeedback: {},
+        round: (state.game.round || 0) + 1,
+      }) };
+    case 'PENDING_GUESSES_CONSUMED': {
+      // Retire uniquement les tentatives traitées : une tentative arrivée
+      // entre le rendu et l'effet de traitement reste dans la file.
+      const pending = state.game.pendingGuesses || [];
+      const consumed = action.words;
+      const isPrefix = consumed.length <= pending.length && consumed.every((w, i) => pending[i] === w);
+      if (!isPrefix) return state;
+      return { ...state, game: patch(state.game, { pendingGuesses: pending.slice(consumed.length) }) };
+    }
     case 'SONG_LOADED':
       return { ...state, game: patch(state.game, { song: action.song, isReady: true, loadError: false }) };
     case 'SONG_LOAD_FAILED':

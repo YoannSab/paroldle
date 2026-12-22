@@ -10,23 +10,27 @@ const asArray = (v) => (Array.isArray(v) ? v : []);
 const asInt = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; };
 
 // État de partie stocké pour un mode donné (lecture seule, hors reducer).
+// Chaque mode repart d'une tranche complète : rien ne fuit du mode
+// précédent (tentatives, file, erreur de chargement, chansons en cours).
 export function loadModeSlice(mode, dailyIndex) {
   const foundSongs = asObject(getLocalStorageItem(`paroldle_${mode}_foundSongs`, {}));
+  const blank = {
+    mode, foundSongs, song: null, isReady: false, loadError: false,
+    guessList: [], pendingGuesses: [], guess: '', lastWord: '', showAllSong: false, guessFeedback: {},
+  };
   if (mode === 'battle') {
-    return { mode, foundSongs, index: null, gameState: 'guessing_normal', song: null, isReady: false };
+    return { ...blank, index: null, gameState: 'guessing_normal',
+      inProgressSongs: asArray(getLocalStorageItem('paroldle_battle_inProgressSongs', [])) };
   }
   if (mode === 'daily') {
-    return { mode, foundSongs, index: dailyIndex, song: null, isReady: false,
-      ...loadSongSlice(mode, dailyIndex) };
+    // Le daily ne persiste pas de chansons en cours.
+    return { ...blank, index: dailyIndex, inProgressSongs: [], ...loadSongSlice(mode, dailyIndex) };
   }
   const index = asInt(getLocalStorageItem(`paroldle_${mode}_index`));
   return {
-    mode, foundSongs,
+    ...blank, index,
     inProgressSongs: asArray(getLocalStorageItem(`paroldle_${mode}_inProgressSongs`, [])),
-    index, song: null, isReady: false,
-    ...(index === null
-      ? { gameState: '', guessList: [] }
-      : loadSongSlice(mode, index)),
+    ...(index === null ? { gameState: '' } : loadSongSlice(mode, index)),
   };
 }
 

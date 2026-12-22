@@ -4,6 +4,9 @@ import useColors from "../hooks/useColors";
 import { useTranslation } from "react-i18next";
 import { isAlphanumeric } from "../lyricsUtils";
 
+const DEFAULT_FONT_SIZE = ["sm", "md"];
+const RESPONSIVE_HEIGHT = ["1.3ch", "1.5ch"];
+
 
 // Composant optimisé pour le texte visible
 const VisibleText = memo(({ word, isCurrentGuess, otherPlayersFound, marginLeft, responsiveFontSize, colors, responsiveHeight }) => (
@@ -115,10 +118,11 @@ const LyricWords = memo(({
   const [showWordLength, setShowWordLength] = useState(false);
   const colors = useColors();
 
-  // Valeurs responsives statiques - performances améliorées sans useBreakpointValue
+  // Valeurs responsives statiques (constantes de module : identité stable
+  // pour les useMemo ci-dessous)
   const responsiveMargin = 1;
-  const responsiveFontSize = fontSize || ["sm", "md"];
-  const responsiveHeight = ["1.3ch", "1.5ch"];
+  const responsiveFontSize = fontSize || DEFAULT_FONT_SIZE;
+  const responsiveHeight = RESPONSIVE_HEIGHT;
   const charWidth = 1;
 
   

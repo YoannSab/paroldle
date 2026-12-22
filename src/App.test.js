@@ -3,6 +3,8 @@ import generateQuiz, { getRandomYears, shuffleArray } from './generate_quiz';
 import { stringToList, matchWord, isAlphanumeric } from './lyricsUtils';
 import { isValidRoomId, isValidPlayerName } from './utils/validation';
 import { appReducer } from './state/appReducer';
+import { loadModeSlice } from './state/persistence';
+import { claimPlayerNode, releaseOwnNode, updateOwnNode } from './utils/presence';
 import { resources } from './i18n';
 import { isValidFoundWords } from './state/AppStateContext';
 import { computeDailyStats } from './utils/dailyStats';
@@ -310,5 +312,95 @@ describe('review Copilot PR #6 — correctifs', () => {
     const corrected = [{ isFinal: true, 0: { transcript: 'brain' } }];
     expect(finalWordsFromResults(corrected, 0, sent, 'en-US')).toEqual(['brain']);
     expect(finalWordsFromResults(corrected, 0, sent, 'en-US')).toEqual([]);
+  });
+});
+
+describe('revue PR #6 — second passage', () => {
+  const battleState = (overrides = {}) => ({
+    game: {
+      mode: 'battle', index: 12, song: { title: 'T', author: 'A' }, round: 0,
+      gameState: 'guessing_normal', guessList: ['mot'], pendingGuesses: [],
+      foundSongs: {}, inProgressSongs: [], trophies: 0, ...overrides.game,
+    },
+    daily: { date: '2026-12-13', index: 7, scores: {}, view: 'song', totalPoints: 0 },
+    multiplayer: {
+      playerName: 'Yoann', wantsTie: false,
+      otherPlayersInfo: { jean_luc: { battleState: 'fighting' }, partiel: {} },
+      ...overrides.multiplayer,
+    },
+    ui: { showVictory: false, showHardcorePrompt: false },
+  });
+
+  test('défaite : nom du gagnant avec « _ » conservé, joueur sans info ignoré', () => {
+    const next = appReducer(battleState(), { type: 'GAME_STATE_CHANGED', gameState: 'defeat_normal_jean_luc' });
+    expect(next.game.foundSongs[12]).toMatchObject({ status: 'defeat', winner: 'jean_luc', players: ['Yoann', 'jean_luc'] });
+  });
+
+  test('bataille rejouée sur la même chanson : manche neuve et nouveau résultat', () => {
+    let state = appReducer(battleState(), { type: 'GAME_STATE_CHANGED', gameState: 'victory_normal' });
+    const trophiesAfterFirst = state.game.trophies;
+    state = appReducer(state, { type: 'BATTLE_STARTED', index: 12 });
+    expect(state.game).toMatchObject({ index: 12, song: null, gameState: 'guessing_normal', guessList: [], round: 1 });
+    state = appReducer(state, { type: 'SONG_LOADED', song: { title: 'T', author: 'A' } });
+    state = appReducer(state, { type: 'GAME_STATE_CHANGED', gameState: 'defeat_normal_jean_luc' });
+    expect(state.game.foundSongs[12].status).toBe('defeat');
+    expect(state.game.trophies).toBe(trophiesAfterFirst);
+    // Un seul résultat par manche : une victoire tardive est ignorée.
+    const late = appReducer(state, { type: 'GAME_STATE_CHANGED', gameState: 'victory_normal' });
+    expect(late.game.foundSongs[12].status).toBe('defeat');
+    expect(late.game.trophies).toBe(trophiesAfterFirst);
+  });
+
+  test('file de tentatives : seules les tentatives traitées sont retirées', () => {
+    let state = battleState({ game: { pendingGuesses: ['a', 'b'] } });
+    state = appReducer(state, { type: 'REMOTE_GUESS', sender: 'jean_luc', word: 'c' });
+    state = appReducer(state, { type: 'PENDING_GUESSES_CONSUMED', words: ['a', 'b'] });
+    expect(state.game.pendingGuesses).toEqual(['c']);
+    // File remplacée entre-temps (changement de chanson) : rien n'est retiré.
+    const reset = appReducer(state, { type: 'PENDING_GUESSES_CONSUMED', words: ['x'] });
+    expect(reset.game.pendingGuesses).toEqual(['c']);
+  });
+
+  test('changement de mode : aucune donnée de partie ne fuit du mode précédent', () => {
+    localStorage.clear();
+    localStorage.setItem('paroldle_battle_inProgressSongs', '[]');
+    const battle = loadModeSlice('battle', 7);
+    expect(battle).toMatchObject({ guessList: [], pendingGuesses: [], inProgressSongs: [], loadError: false, index: null });
+    const daily = loadModeSlice('daily', 7);
+    expect(daily).toMatchObject({ inProgressSongs: [], loadError: false, index: 7 });
+    localStorage.clear();
+  });
+
+  test('présence : réservation atomique liée au clientId', () => {
+    const data = { name: 'Yoann', clientId: 'moi', peerId: 'p2' };
+    expect(claimPlayerNode('moi', data)(null)).toEqual(data);
+    expect(claimPlayerNode('moi', data)({ clientId: 'moi', peerId: 'p1', battleState: 'ready' }))
+      .toEqual({ ...data, battleState: 'ready' });
+    expect(claimPlayerNode('moi', data)({ clientId: 'autre', peerId: 'p9' })).toBeUndefined();
+    expect(claimPlayerNode('moi', data)({ peerId: 'ancien' })).toBeUndefined();
+    expect(releaseOwnNode('moi')({ clientId: 'autre' })).toBeUndefined();
+    expect(releaseOwnNode('moi')({ clientId: 'moi' })).toBeNull();
+    // Jamais de nœud partiel recréé, jamais le nœud d'un autre modifié.
+    expect(updateOwnNode('moi', { battleState: 'ready' })(null)).toBeUndefined();
+    expect(updateOwnNode('moi', { battleState: 'ready' })({ clientId: 'autre' })).toBeUndefined();
+    expect(updateOwnNode('moi', { battleState: 'ready' })({ clientId: 'moi', name: 'Yoann' }))
+      .toEqual({ clientId: 'moi', name: 'Yoann', battleState: 'ready' });
+  });
+
+  test('index du jour numérique (comparé strictement en multijoueur)', async () => {
+    global.fetch = jest.fn((url) => Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve(url.includes('artists')
+        ? { Artiste: {} }
+        : { 351: { title: 'T', author: 'Artiste' } }),
+    }));
+    let freshGenerateDateBasedIndex;
+    // Module isolé : les catalogues sont mis en cache par les tests précédents.
+    jest.isolateModules(() => {
+      freshGenerateDateBasedIndex = require('./generate_quiz').generateDateBasedIndex;
+    });
+    const index = await freshGenerateDateBasedIndex();
+    expect(index).toBe(351);
+    delete global.fetch;
   });
 });
